@@ -46,28 +46,34 @@ def _compute_rule_score(
     verified_reports_count: int = 0,
 ) -> tuple[float, float, float]:
     """Return (rule_score_0_100, effective_drain_load_pct, runoff_ratio)."""
-    # Effective drain capacity drops slightly during high tide in coastal Vashi (< 4m)
+    # Effective drain capacity drops during high tide in coastal Vashi (< 4m)
     tide_penalty = 0.22 if (high_tide and elevation_m < 4.0) else (0.08 if high_tide else 0.0)
     effective_capacity = max(12.0, drain_capacity_mm_hr * (1.0 - tide_penalty))
 
-    # How much of the drain is currently occupied (baseline silt/flow + incoming rain)
-    rain_load_pct = (rainfall_mm_hr / effective_capacity) * 65.0
-    effective_drain_load = min(100.0, baseline_drain_load_pct * 0.55 + rain_load_pct)
+    # Rain intensity factor (0 when dry, scales up to 1.0+ during heavy rain)
+    rain_factor = min(1.3, rainfall_mm_hr / 40.0)
+
+    # Drain load: baseline silt/flow plus incoming rainwater
+    rain_load_pct = (rainfall_mm_hr / effective_capacity) * 58.0
+    effective_drain_load = min(100.0, baseline_drain_load_pct * (0.35 + 0.35 * min(1.0, rain_factor)) + rain_load_pct)
 
     # Elevation vulnerability (2m -> ~1.0, 9m -> ~0.05)
     elev_factor = max(0.0, min(1.0, (9.5 - elevation_m) / 7.5))
 
     # Runoff overflow ratio when rain exceeds remaining drain capacity
-    remaining_cap = max(4.0, effective_capacity * (1.0 - baseline_drain_load_pct / 160.0))
-    overflow_ratio = max(0.0, (rainfall_mm_hr - remaining_cap * 0.45) / remaining_cap)
+    remaining_cap = max(4.0, effective_capacity * (1.0 - baseline_drain_load_pct / 180.0))
+    overflow_ratio = max(0.0, (rainfall_mm_hr - remaining_cap * 0.75) / remaining_cap)
+
+    # At 0 mm/hr rain and no high tide, roads are dry (susceptibility baseline <= 25)
+    active_driver = max(rain_factor, 0.38 if (high_tide and elevation_m < 3.5) else 0.0)
 
     score = (
-        elev_factor * 28.0
-        + (effective_drain_load / 100.0) * 32.0
-        + min(1.6, overflow_ratio) * 20.0
-        + (past_flood_score / 5.0) * 14.0
-        + (8.0 if (high_tide and elevation_m < 3.6) else 0.0)
-        + min(14.0, verified_reports_count * 7.0)
+        elev_factor * (8.0 + 22.0 * active_driver)
+        + (effective_drain_load / 100.0) * (10.0 + 24.0 * min(1.0, active_driver + 0.15))
+        + min(1.6, overflow_ratio) * 24.0
+        + (past_flood_score / 5.0) * (4.0 + 10.0 * active_driver)
+        + (12.0 if (high_tide and elevation_m < 3.6) else 0.0)
+        + min(16.0, verified_reports_count * 8.0)
     )
     return round(min(100.0, max(0.0, score)), 1), round(effective_drain_load, 1), round(overflow_ratio, 2)
 
@@ -231,19 +237,22 @@ def score_network(
         ensemble_score = round(0.6 * rule_score + 0.4 * ml_score, 1)
         severity = classify_severity(ensemble_score)
 
-        # Estimated standing water depth (cm)
-        predicted_depth_cm = round(
-            max(0.0, (ensemble_score - 22.0) * 1.15 + overflow_ratio * 18.0 + v_count * 6.0),
-            1,
-        )
+        # Estimated standing water depth (cm): 0 cm when dry unless high-tide coastal backflow or verified report
+        if rainfall_mm_hr < 1.0 and not (high_tide and st.elevation_m < 3.5) and v_count == 0:
+            predicted_depth_cm = 0.0
+        else:
+            predicted_depth_cm = round(
+                max(0.0, (ensemble_score - 28.0) * 1.15 + overflow_ratio * 18.0 + v_count * 6.0),
+                1,
+            )
 
         sensor = sensor_by_street.get(st.id)
         sensor_reading_cm: float | None = None
         if sensor is not None:
+            rain_sensor_rise = (rainfall_mm_hr / 100.0) * 30.0
+            tide_sensor_rise = 14.0 if (high_tide and st.elevation_m < 3.5) else 0.0
             sensor_reading_cm = round(
-                sensor.baseline_level_cm
-                + (drain_load_pct / 100.0) * 32.0
-                + predicted_depth_cm * 0.65,
+                sensor.baseline_level_cm + rain_sensor_rise + tide_sensor_rise + predicted_depth_cm * 0.65,
                 1,
             )
             sensor_status = (

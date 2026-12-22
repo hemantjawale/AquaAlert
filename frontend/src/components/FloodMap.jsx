@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   CircleMarker,
   MapContainer,
@@ -6,9 +8,27 @@ import {
   Popup,
   TileLayer,
   Tooltip,
+  useMap,
 } from "react-leaflet";
 
-const VASHI_CENTER = [19.0745, 72.9995];
+const VASHI_CENTER = [19.0745, 73.001];
+
+function FitBounds({ streets }) {
+  const map = useMap();
+  const fittedRef = useRef(false);
+
+  useEffect(() => {
+    if (fittedRef.current || !streets || streets.length === 0) return;
+    const allPoints = streets.flatMap((s) => s.coordinates || []);
+    if (allPoints.length > 0) {
+      const bounds = L.latLngBounds(allPoints);
+      map.fitBounds(bounds, { padding: [32, 32] });
+      fittedRef.current = true;
+    }
+  }, [streets, map]);
+
+  return null;
+}
 
 export default function FloodMap({
   streets,
@@ -21,13 +41,16 @@ export default function FloodMap({
   showSensors,
   showHistory,
 }) {
+  const [legendOpen, setLegendOpen] = useState(true);
+
   return (
     <div className="map-container">
       <MapContainer center={VASHI_CENTER} zoom={15} scrollWheelZoom={true}>
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          attribution="&copy; OpenStreetMap contributors"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+        <FitBounds streets={streets} />
 
         {/* Street segments colored by flood severity */}
         {streets.map((st) => {
@@ -39,7 +62,7 @@ export default function FloodMap({
               pathOptions={{
                 color: st.color,
                 weight: isSelected ? 9 : 6,
-                opacity: isSelected ? 1.0 : 0.85,
+                opacity: isSelected ? 1.0 : 0.88,
               }}
               eventHandlers={{
                 click: () => onSelectStreet(st),
@@ -58,7 +81,7 @@ export default function FloodMap({
           );
         })}
 
-        {/* Standard shortest route (dashed red/orange if unsafe) */}
+        {/* Standard shortest route (dashed red if unsafe) */}
         {routeData?.normal_route?.coordinates?.length > 1 && (
           <Polyline
             positions={routeData.normal_route.coordinates}
@@ -125,7 +148,7 @@ export default function FloodMap({
                 color: "#c084fc",
                 weight: 2,
                 fillColor: "#7e22ce",
-                fillOpacity: 0.8,
+                fillOpacity: 0.85,
               }}
             >
               <Popup>
@@ -140,7 +163,7 @@ export default function FloodMap({
             </CircleMarker>
           ))}
 
-        {/* Citizen Reports */}
+        {/* Citizen Reports (white-ringed markers) */}
         {reports.map((r) => (
           <CircleMarker
             key={r.id}
@@ -148,7 +171,7 @@ export default function FloodMap({
             radius={8}
             pathOptions={{
               color: "#ffffff",
-              weight: 2,
+              weight: 2.5,
               fillColor:
                 r.verification_status === "verified"
                   ? "#22c55e"
@@ -174,19 +197,41 @@ export default function FloodMap({
       </MapContainer>
 
       <div className="map-legend">
-        <div style={{ fontWeight: 700, marginBottom: "2px" }}>Vashi Street Flood Risk</div>
-        <div className="legend-row">
-          <span className="swatch" style={{ background: "#22c55e" }} /> Low (&lt;30)
-          <span className="swatch" style={{ background: "#eab308", marginLeft: 8 }} /> Medium (30-54)
-        </div>
-        <div className="legend-row">
-          <span className="swatch" style={{ background: "#f97316" }} /> High (55-74)
-          <span className="swatch" style={{ background: "#ef4444", marginLeft: 8 }} /> Severe (75+)
-        </div>
-        <div className="legend-row" style={{ color: "#94a3b8", marginTop: 2 }}>
-          <span>● Cyan/Red: IoT Sensor</span>
-          <span style={{ marginLeft: 8 }}>● Purple: Past Hotspot</span>
-        </div>
+        <button
+          type="button"
+          onClick={() => setLegendOpen((v) => !v)}
+          className="flex items-center justify-between gap-4 font-bold text-slate-100 w-full text-left"
+        >
+          <span>Map Legend</span>
+          {legendOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+        </button>
+
+        {legendOpen && (
+          <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-700/80">
+            <div className="legend-row">
+              <span className="swatch" style={{ background: "#22c55e" }} /> Low (&lt;30)
+              <span className="swatch ml-2" style={{ background: "#eab308" }} /> Medium (30-54)
+            </div>
+            <div className="legend-row">
+              <span className="swatch" style={{ background: "#f97316" }} /> High (55-74)
+              <span className="swatch ml-2" style={{ background: "#ef4444" }} /> Severe (75+)
+            </div>
+            <div className="text-[11px] text-slate-300 space-y-0.5 pt-1">
+              <div>
+                <span className="text-sky-400">●</span> Cyan /{" "}
+                <span className="text-amber-400">●</span> Orange /{" "}
+                <span className="text-red-400">●</span> Red dot: IoT Drain Sensor
+              </div>
+              <div>
+                <span className="text-purple-400">●</span> Purple dot: Past Flood Hotspot
+              </div>
+              <div>
+                <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white align-middle mr-1" />
+                White-ringed dot: Citizen Report (green/yellow/red)
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

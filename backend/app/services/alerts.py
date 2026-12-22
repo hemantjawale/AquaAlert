@@ -76,6 +76,16 @@ def sync_storm_alerts(
             db.add(alert)
             existing_sectors.add(sector)
 
+    # Auto-clear storm_prediction alerts for sectors that are no longer High/Severe
+    active_risky_sectors = {
+        sector
+        for sector, sts in by_sector.items()
+        if any(s["severity"] == "Severe" for s in sts) or len(sts) >= 2
+    }
+    for alert in existing_active:
+        if alert.trigger_source == "storm_prediction" and alert.sector not in active_risky_sectors:
+            alert.active = False
+
     db.commit()
     return (
         db.query(LocalityAlert)

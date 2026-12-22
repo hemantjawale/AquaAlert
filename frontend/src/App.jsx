@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { Card, CardBody, CardHeader, Checkbox, Chip, Tab, Tabs } from "@heroui/react";
 import { AlertTriangle, Droplets, Layers } from "lucide-react";
 import { api } from "./api";
 import AuthorityDashboard from "./components/AuthorityDashboard";
@@ -8,6 +7,13 @@ import FloodMap from "./components/FloodMap";
 import RoutePlanner from "./components/RoutePlanner";
 import StormControls from "./components/StormControls";
 import StreetInspector from "./components/StreetInspector";
+
+const SEVERITY_BADGE = {
+  Low: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+  Medium: "bg-yellow-500/20 text-yellow-300 border-yellow-500/40",
+  High: "bg-orange-500/20 text-orange-300 border-orange-500/40",
+  Severe: "bg-red-500/20 text-red-300 border-red-500/40",
+};
 
 export default function App() {
   const [rainfall, setRainfall] = useState(25);
@@ -85,14 +91,40 @@ export default function App() {
 
   const handleReportSubmit = async (formData) => {
     const res = await api.submitReport(formData);
-    const updatedReports = await api.getReports();
-    setReports(updatedReports);
+    setReports(await api.getReports());
     await refreshOperationalState(rainfall, highTide);
     return res;
   };
 
+  const handleUpdateReportStatus = async (reportId, verification_status) => {
+    await api.updateReport(reportId, { verification_status });
+    setReports(await api.getReports());
+    await refreshOperationalState(rainfall, highTide);
+  };
+
+  const handleDeleteReport = async (reportId) => {
+    await api.deleteReport(reportId);
+    setReports(await api.getReports());
+    await refreshOperationalState(rainfall, highTide);
+  };
+
+  const handleUpdateDrain = async (streetId, baseline_drain_load_pct) => {
+    await api.updateStreet(streetId, { baseline_drain_load_pct });
+    await refreshOperationalState(rainfall, highTide);
+  };
+
+  const handleCreateAlert = async (payload) => {
+    await api.createAlert(payload);
+    setAlerts(await api.getAlerts());
+  };
+
   const handleResolveAlert = async (alertId) => {
     await api.resolveAlert(alertId);
+    setAlerts(await api.getAlerts());
+  };
+
+  const handleDeleteAlert = async (alertId) => {
+    await api.deleteAlert(alertId);
     setAlerts(await api.getAlerts());
   };
 
@@ -116,35 +148,33 @@ export default function App() {
     <>
       <header className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800 gap-4 z-[1000]">
         <div className="flex items-center gap-2.5">
-          <Droplets size={24} className="text-sky-400" />
+          <Droplets size={24} className="text-sky-400 shrink-0" />
           <div>
             <h1 className="text-base font-bold tracking-tight text-slate-100">
               AquaAlert — Vashi, Navi Mumbai
             </h1>
-            <div className="text-xs text-slate-400">
-              Which street will flood, how badly, and what to do about it
+            <div className="text-xs text-slate-300">
+              Street-level flood prediction, crowdsourced verification &amp; emergency routing
             </div>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {topAlert && (
-            <Chip
-              size="sm"
-              color="danger"
-              variant="flat"
-              startContent={<AlertTriangle size={13} />}
-              className="cursor-pointer font-semibold"
+            <button
+              type="button"
               onClick={() => setActiveTab("authority")}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-600 text-white shadow-sm hover:bg-red-500"
             >
+              <AlertTriangle size={13} />
               {alerts.length} Active Alert{alerts.length > 1 ? "s" : ""}: {topAlert.sector}
-            </Chip>
+            </button>
           )}
-          <Chip size="sm" color="warning" variant="flat" className="font-semibold">
+          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
             Simulated Drainage &amp; Sensors
-          </Chip>
-          <Chip size="sm" color="primary" variant="flat" className="font-semibold">
+          </span>
+          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
             SRTM + Open-Meteo + RF
-          </Chip>
+          </span>
         </div>
       </header>
 
@@ -161,25 +191,39 @@ export default function App() {
             loadingWeather={loadingWeather}
           />
 
-          <Card className="bg-slate-900/90 border border-slate-700/80">
-            <CardHeader className="text-sm font-bold flex items-center gap-2 pb-1">
-              <Layers size={15} className="text-sky-400" />
-              Map Layers
-            </CardHeader>
-            <CardBody className="flex-row gap-4 pt-1">
-              <Checkbox size="sm" isSelected={showSensors} onValueChange={setShowSensors}>
-                <span className="text-xs">IoT Sensors ({network.sensors.length})</span>
-              </Checkbox>
-              <Checkbox size="sm" isSelected={showHistory} onValueChange={setShowHistory}>
-                <span className="text-xs">Past Hotspots ({network.historical_spots.length})</span>
-              </Checkbox>
-            </CardBody>
-          </Card>
+          <div className="rounded-xl bg-slate-900/95 border border-slate-700/80 p-3.5">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-100 mb-2.5">
+              <Layers size={15} className="text-sky-400 shrink-0" />
+              <span>Map Layers</span>
+            </div>
+            <div className="flex gap-5 text-xs text-slate-200">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showSensors}
+                  onChange={(e) => setShowSensors(e.target.checked)}
+                  className="w-4 h-4 accent-sky-400 rounded cursor-pointer shrink-0"
+                />
+                <span>IoT Sensors ({network.sensors.length})</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showHistory}
+                  onChange={(e) => setShowHistory(e.target.checked)}
+                  className="w-4 h-4 accent-purple-400 rounded cursor-pointer shrink-0"
+                />
+                <span>Past Hotspots ({network.historical_spots.length})</span>
+              </label>
+            </div>
+          </div>
 
-          <StreetInspector street={selectedStreet} />
+          <StreetInspector street={selectedStreet} onUpdateDrain={handleUpdateDrain} />
 
           {network.model_note && (
-            <div className="text-[11px] text-slate-500 px-1">{network.model_note}</div>
+            <div className="text-[11px] text-slate-300 px-1 pb-2 leading-relaxed">
+              {network.model_note}
+            </div>
           )}
         </aside>
 
@@ -196,61 +240,62 @@ export default function App() {
         />
 
         <aside className="sidebar-right">
-          <Tabs
-            fullWidth
-            size="sm"
-            color="primary"
-            selectedKey={activeTab}
-            onSelectionChange={(key) => setActiveTab(String(key))}
-          >
-            <Tab key="streets" title="Streets" />
-            <Tab key="citizen" title={`Citizen (${reports.length})`} />
-            <Tab key="authority" title={`Authority (${alerts.length})`} />
-            <Tab key="route" title="Safe Route" />
-          </Tabs>
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 shrink-0">
+            {[
+              { id: "streets", label: "Streets" },
+              { id: "citizen", label: `Citizen (${reports.length})` },
+              { id: "authority", label: `Alerts (${alerts.length})` },
+              { id: "route", label: "Route" },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`py-1.5 px-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                  activeTab === t.id
+                    ? "bg-sky-600 text-white shadow"
+                    : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
           {activeTab === "streets" && (
-            <Card className="bg-slate-900/90 border border-slate-700/80">
-              <CardHeader className="text-sm font-bold pb-1">
+            <div className="rounded-xl bg-slate-900/95 border border-slate-700/80 p-3.5 flex flex-col gap-2">
+              <div className="text-sm font-bold text-slate-100">
                 Risk-Ranked Streets ({sortedStreets.length})
-              </CardHeader>
-              <CardBody className="gap-2 pt-2">
-                {sortedStreets.map((st) => (
-                  <div
-                    key={st.id}
-                    onClick={() => setSelectedStreetId(st.id)}
-                    className={`p-2.5 rounded-lg cursor-pointer transition-colors border ${
-                      st.id === selectedStreetId
-                        ? "bg-slate-800/90 border-sky-400"
-                        : "bg-slate-950/60 border-slate-800 hover:border-slate-600"
-                    }`}
-                  >
-                    <div className="flex justify-between items-center gap-2">
-                      <strong className="text-xs text-slate-100">{st.name}</strong>
-                      <Chip
-                        size="sm"
-                        variant="flat"
-                        color={
-                          st.severity === "Severe"
-                            ? "danger"
-                            : st.severity === "Low"
-                            ? "success"
-                            : "warning"
-                        }
-                        className={
-                          st.severity === "High"
-                            ? "bg-orange-500/20 text-orange-300 font-bold"
-                            : "font-bold"
-                        }
+              </div>
+              {sortedStreets.map((st) => (
+                <div
+                  key={st.id}
+                  onClick={() => setSelectedStreetId(st.id)}
+                  className={`p-2.5 rounded-lg cursor-pointer transition-colors border ${
+                    st.id === selectedStreetId
+                      ? "bg-slate-800/95 border-sky-400"
+                      : "bg-slate-950/70 border-slate-800 hover:border-slate-600"
+                  }`}
+                >
+                  <div className="flex justify-between items-center gap-2">
+                    <strong className="text-xs text-slate-100 leading-snug">{st.name}</strong>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] font-extrabold text-slate-200 bg-slate-800 px-1.5 py-0.5 rounded">
+                        {st.risk_score}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          SEVERITY_BADGE[st.severity] || ""
+                        }`}
                       >
                         {st.severity}
-                      </Chip>
+                      </span>
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-1">{st.reason}</div>
                   </div>
-                ))}
-              </CardBody>
-            </Card>
+                  <div className="text-[11px] text-slate-300 mt-1">{st.reason}</div>
+                </div>
+              ))}
+            </div>
           )}
 
           {activeTab === "citizen" && (
@@ -260,6 +305,8 @@ export default function App() {
               rainfall={rainfall}
               highTide={highTide}
               onSubmitReport={handleReportSubmit}
+              onUpdateReportStatus={handleUpdateReportStatus}
+              onDeleteReport={handleDeleteReport}
             />
           )}
 
@@ -267,6 +314,8 @@ export default function App() {
             <AuthorityDashboard
               alerts={alerts}
               onResolveAlert={handleResolveAlert}
+              onDeleteAlert={handleDeleteAlert}
+              onCreateAlert={handleCreateAlert}
               authorityData={authorityData}
               onDispatch={handleDispatch}
             />

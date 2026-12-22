@@ -66,6 +66,81 @@ class DispatchRequest(BaseModel):
     action: str = "dispatch"  # dispatch | recall
 
 
+class StreetCreate(BaseModel):
+    id: str | None = None
+    name: str
+    sector: str
+    from_node: str
+    to_node: str
+    coordinates: list[list[float]]
+    length_m: float
+    elevation_m: float
+    drain_capacity_mm_hr: float = 45.0
+    baseline_drain_load_pct: float = 50.0
+    past_flood_score: float = 1.0
+    is_critical_corridor: bool = False
+
+
+class StreetUpdate(BaseModel):
+    name: str | None = None
+    sector: str | None = None
+    elevation_m: float | None = None
+    drain_capacity_mm_hr: float | None = None
+    baseline_drain_load_pct: float | None = None
+    past_flood_score: float | None = None
+    is_critical_corridor: bool | None = None
+
+
+class ReportUpdate(BaseModel):
+    verification_status: str | None = None  # verified | pending | flagged
+    reported_depth_cm: float | None = None
+    description: str | None = None
+
+
+class AlertCreate(BaseModel):
+    sector: str
+    severity: str = "High"
+    title: str
+    message: str
+    street_ids: list[str] = []
+
+
+class AlertUpdate(BaseModel):
+    severity: str | None = None
+    title: str | None = None
+    message: str | None = None
+    active: bool | None = None
+
+
+class SensorCreate(BaseModel):
+    id: str | None = None
+    name: str
+    street_id: str
+    sector: str
+    lat: float
+    lon: float
+    baseline_level_cm: float = 15.0
+    warning_threshold_cm: float = 45.0
+    critical_threshold_cm: float = 80.0
+
+
+class SensorUpdate(BaseModel):
+    name: str | None = None
+    baseline_level_cm: float | None = None
+    warning_threshold_cm: float | None = None
+    critical_threshold_cm: float | None = None
+
+
+class UnitCreate(BaseModel):
+    id: str | None = None
+    unit_type: str = "pump"
+    name: str
+    capacity_label: str
+    base_sector: str
+    base_lat: float = 19.0771
+    base_lon: float = 72.9986
+
+
 def _score_current(db: Session, rainfall_mm_hr: float, high_tide: bool) -> dict[str, Any]:
     streets = db.query(StreetSegment).all()
     sensors = db.query(WaterSensor).all()
@@ -106,7 +181,7 @@ def get_network(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     scored = _score_current(db, rainfall_mm_hr=rainfall_mm_hr, high_tide=high_tide)
-    if sync_alerts and rainfall_mm_hr >= 35.0:
+    if sync_alerts:
         sync_storm_alerts(db, scored["streets"], rainfall_mm_hr)
 
     spots = db.query(HistoricalFloodSpot).all()
@@ -344,3 +419,281 @@ def dispatch_unit(payload: DispatchRequest, db: Session = Depends(get_db)) -> di
         "status": unit.status,
         "assigned_street_id": unit.assigned_street_id,
     }
+
+
+# ---------------- Street Segments CRUD ----------------
+
+@app.get("/api/streets")
+def list_streets(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": s.id,
+            "name": s.name,
+            "sector": s.sector,
+            "from_node": s.from_node,
+            "to_node": s.to_node,
+            "coordinates": s.coordinates,
+            "length_m": s.length_m,
+            "elevation_m": s.elevation_m,
+            "drain_capacity_mm_hr": s.drain_capacity_mm_hr,
+            "baseline_drain_load_pct": s.baseline_drain_load_pct,
+            "past_flood_score": s.past_flood_score,
+            "is_critical_corridor": s.is_critical_corridor,
+        }
+        for s in db.query(StreetSegment).all()
+    ]
+
+
+@app.post("/api/streets")
+def create_street(payload: StreetCreate, db: Session = Depends(get_db)) -> dict[str, Any]:
+    sid = payload.id or f"ST-{uuid.uuid4().hex[:6].upper()}"
+    if db.query(StreetSegment).filter(StreetSegment.id == sid).first():
+        raise HTTPException(status_code=409, detail="Street ID already exists")
+    kwargs: dict[str, Any] = {
+        "id": sid,
+        "name": payload.name,
+        "sector": payload.sector,
+        "from_node": payload.from_node,
+        "to_node": payload.to_node,
+        "coordinates": payload.coordinates,
+        "length_m": payload.length_m,
+        "elevation_m": payload.elevation_m,
+        "drain_capacity_mm_hr": payload.drain_capacity_mm_hr,
+        "baseline_drain_load_pct": payload.baseline_drain_load_pct,
+        "past_flood_score": payload.past_flood_score,
+        "is_critical_corridor": payload.is_critical_corridor,
+    }
+    if USING_POSTGRES and len(payload.coordinates) >= 2:
+        wkt = "LINESTRING(" + ", ".join(f"{lon} {lat}" for lat, lon in payload.coordinates) + ")"
+        kwargs["geom"] = f"SRID=4326;{wkt}"
+    street = StreetSegment(**kwargs)
+    db.add(street)
+    db.commit()
+    db.refresh(street)
+    return {"id": street.id, "name": street.name, "sector": street.sector}
+
+
+@app.patch("/api/streets/{street_id}")
+def update_street(
+    street_id: str, payload: StreetUpdate, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    street = db.query(StreetSegment).filter(StreetSegment.id == street_id).first()
+    if not street:
+        raise HTTPException(status_code=404, detail="Street segment not found")
+    for field, val in payload.model_dump(exclude_none=True).items():
+        setattr(street, field, val)
+    db.commit()
+    db.refresh(street)
+    return {
+        "id": street.id,
+        "name": street.name,
+        "drain_capacity_mm_hr": street.drain_capacity_mm_hr,
+        "baseline_drain_load_pct": street.baseline_drain_load_pct,
+    }
+
+
+@app.delete("/api/streets/{street_id}")
+def delete_street(street_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    street = db.query(StreetSegment).filter(StreetSegment.id == street_id).first()
+    if not street:
+        raise HTTPException(status_code=404, detail="Street segment not found")
+    db.delete(street)
+    db.commit()
+    return {"deleted": street_id}
+
+
+# ---------------- Citizen Reports Update & Delete ----------------
+
+@app.patch("/api/reports/{report_id}")
+def update_report(
+    report_id: str, payload: ReportUpdate, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    report = db.query(CitizenReport).filter(CitizenReport.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    if payload.verification_status is not None:
+        if payload.verification_status not in ("verified", "pending", "flagged"):
+            raise HTTPException(status_code=400, detail="Invalid verification_status")
+        report.verification_status = payload.verification_status
+        report.verification_reason = f"Manually updated to '{payload.verification_status}' by operator."
+    if payload.reported_depth_cm is not None:
+        report.reported_depth_cm = payload.reported_depth_cm
+    if payload.description is not None:
+        report.description = payload.description
+    db.commit()
+    db.refresh(report)
+    return {
+        "id": report.id,
+        "verification_status": report.verification_status,
+        "reported_depth_cm": report.reported_depth_cm,
+    }
+
+
+@app.delete("/api/reports/{report_id}")
+def delete_report(report_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    report = db.query(CitizenReport).filter(CitizenReport.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    db.delete(report)
+    db.commit()
+    return {"deleted": report_id}
+
+
+# ---------------- Locality Alerts Create, Update & Delete ----------------
+
+@app.post("/api/alerts")
+def create_alert(payload: AlertCreate, db: Session = Depends(get_db)) -> dict[str, Any]:
+    alert = LocalityAlert(
+        id=f"ALT-{uuid.uuid4().hex[:8].upper()}",
+        sector=payload.sector,
+        severity=payload.severity,
+        title=payload.title,
+        message=payload.message,
+        trigger_source="authority_manual",
+        street_ids=payload.street_ids,
+        active=True,
+    )
+    db.add(alert)
+    db.commit()
+    db.refresh(alert)
+    return {
+        "id": alert.id,
+        "sector": alert.sector,
+        "severity": alert.severity,
+        "title": alert.title,
+        "active": alert.active,
+    }
+
+
+@app.patch("/api/alerts/{alert_id}")
+def update_alert(
+    alert_id: str, payload: AlertUpdate, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    alert = db.query(LocalityAlert).filter(LocalityAlert.id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    for field, val in payload.model_dump(exclude_none=True).items():
+        setattr(alert, field, val)
+    db.commit()
+    db.refresh(alert)
+    return {"id": alert.id, "severity": alert.severity, "active": alert.active}
+
+
+@app.delete("/api/alerts/{alert_id}")
+def delete_alert(alert_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    alert = db.query(LocalityAlert).filter(LocalityAlert.id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    db.delete(alert)
+    db.commit()
+    return {"deleted": alert_id}
+
+
+# ---------------- IoT Sensors CRUD ----------------
+
+@app.get("/api/sensors")
+def list_sensors(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": s.id,
+            "name": s.name,
+            "street_id": s.street_id,
+            "sector": s.sector,
+            "lat": s.lat,
+            "lon": s.lon,
+            "baseline_level_cm": s.baseline_level_cm,
+            "warning_threshold_cm": s.warning_threshold_cm,
+            "critical_threshold_cm": s.critical_threshold_cm,
+        }
+        for s in db.query(WaterSensor).all()
+    ]
+
+
+@app.post("/api/sensors")
+def create_sensor(payload: SensorCreate, db: Session = Depends(get_db)) -> dict[str, Any]:
+    sid = payload.id or f"SNS-{uuid.uuid4().hex[:5].upper()}"
+    kwargs: dict[str, Any] = {
+        "id": sid,
+        "name": payload.name,
+        "street_id": payload.street_id,
+        "sector": payload.sector,
+        "lat": payload.lat,
+        "lon": payload.lon,
+        "baseline_level_cm": payload.baseline_level_cm,
+        "warning_threshold_cm": payload.warning_threshold_cm,
+        "critical_threshold_cm": payload.critical_threshold_cm,
+    }
+    if USING_POSTGRES:
+        kwargs["geom"] = f"SRID=4326;POINT({payload.lon} {payload.lat})"
+    sensor = WaterSensor(**kwargs)
+    db.add(sensor)
+    db.commit()
+    return {"id": sensor.id, "name": sensor.name}
+
+
+@app.patch("/api/sensors/{sensor_id}")
+def update_sensor(
+    sensor_id: str, payload: SensorUpdate, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    sensor = db.query(WaterSensor).filter(WaterSensor.id == sensor_id).first()
+    if not sensor:
+        raise HTTPException(status_code=404, detail="Sensor not found")
+    for field, val in payload.model_dump(exclude_none=True).items():
+        setattr(sensor, field, val)
+    db.commit()
+    return {"id": sensor.id, "baseline_level_cm": sensor.baseline_level_cm}
+
+
+@app.delete("/api/sensors/{sensor_id}")
+def delete_sensor(sensor_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    sensor = db.query(WaterSensor).filter(WaterSensor.id == sensor_id).first()
+    if not sensor:
+        raise HTTPException(status_code=404, detail="Sensor not found")
+    db.delete(sensor)
+    db.commit()
+    return {"deleted": sensor_id}
+
+
+# ---------------- Dispatch Units CRUD ----------------
+
+@app.get("/api/authority/units")
+def list_units(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": u.id,
+            "unit_type": u.unit_type,
+            "name": u.name,
+            "capacity_label": u.capacity_label,
+            "base_sector": u.base_sector,
+            "status": u.status,
+            "assigned_street_id": u.assigned_street_id,
+        }
+        for u in db.query(DispatchUnit).all()
+    ]
+
+
+@app.post("/api/authority/units")
+def create_unit(payload: UnitCreate, db: Session = Depends(get_db)) -> dict[str, Any]:
+    uid = payload.id or f"UNIT-{uuid.uuid4().hex[:5].upper()}"
+    unit = DispatchUnit(
+        id=uid,
+        unit_type=payload.unit_type,
+        name=payload.name,
+        capacity_label=payload.capacity_label,
+        base_sector=payload.base_sector,
+        base_lat=payload.base_lat,
+        base_lon=payload.base_lon,
+    )
+    db.add(unit)
+    db.commit()
+    return {"id": unit.id, "name": unit.name, "status": unit.status}
+
+
+@app.delete("/api/authority/units/{unit_id}")
+def delete_unit(unit_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    unit = db.query(DispatchUnit).filter(DispatchUnit.id == unit_id).first()
+    if not unit:
+        raise HTTPException(status_code=404, detail="Unit not found")
+    db.delete(unit)
+    db.commit()
+    return {"deleted": unit_id}

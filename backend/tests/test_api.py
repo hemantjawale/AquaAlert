@@ -94,3 +94,33 @@ def test_authority_recommendations_and_dispatch():
         )
         assert recall.status_code == 200
         assert recall.json()["status"] == "standby"
+
+
+def test_dry_weather_zero_depth_and_crud_endpoints():
+    with TestClient(app) as client:
+        # 0 mm/hr rain + no high tide should keep streets dry (Low/Medium, 0 cm on un-reported streets)
+        dry = client.get("/api/network?rainfall_mm_hr=0&high_tide=false&sync_alerts=true").json()
+        assert dry["summary"]["Severe"] == 0
+        assert dry["summary"]["High"] == 0
+        s9 = next(s for s in dry["streets"] if s["id"] == "ST-17")
+        assert s9["predicted_depth_cm"] == 0.0
+
+        # Street CRUD: update drain load & verify
+        patch_st = client.patch("/api/streets/ST-05", json={"baseline_drain_load_pct": 25.0})
+        assert patch_st.status_code == 200
+        assert patch_st.json()["baseline_drain_load_pct"] == 25.0
+
+        # Alert CRUD: create, update, delete
+        alt = client.post(
+            "/api/alerts",
+            json={
+                "sector": "Sector 17",
+                "severity": "High",
+                "title": "Manual Test Alert",
+                "message": "Testing alert CRUD",
+            },
+        )
+        assert alt.status_code == 200
+        alt_id = alt.json()["id"]
+        assert client.patch(f"/api/alerts/{alt_id}", json={"active": False}).status_code == 200
+        assert client.delete(f"/api/alerts/{alt_id}").status_code == 200

@@ -16,15 +16,37 @@ export const api = {
     request(
       `/network?rainfall_mm_hr=${encodeURIComponent(rainfall)}&high_tide=${highTide}&sync_alerts=${syncAlerts}`
     ),
+  updateStreet: (streetId, payload) =>
+    request(`/streets/${encodeURIComponent(streetId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
   getReports: () => request("/reports"),
   submitReport: (formData) =>
     request("/reports", {
       method: "POST",
       body: formData,
     }),
+  updateReport: (reportId, payload) =>
+    request(`/reports/${encodeURIComponent(reportId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  deleteReport: (reportId) =>
+    request(`/reports/${encodeURIComponent(reportId)}`, { method: "DELETE" }),
   getAlerts: () => request("/alerts"),
+  createAlert: (payload) =>
+    request("/alerts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
   resolveAlert: (id) =>
     request(`/alerts/${encodeURIComponent(id)}/resolve`, { method: "POST" }),
+  deleteAlert: (id) =>
+    request(`/alerts/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getRoute: (origin, destination, rainfall, highTide) =>
     request(
       `/route?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(

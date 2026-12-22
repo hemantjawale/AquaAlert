@@ -1,5 +1,22 @@
 import React, { useState } from "react";
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Chip,
+  Input,
+  Select,
+  SelectItem,
+  Textarea,
+} from "@heroui/react";
 import { Camera, CheckCircle2, Send } from "lucide-react";
+
+const STATUS_COLOR = {
+  verified: "success",
+  pending: "warning",
+  flagged: "danger",
+};
 
 export default function CitizenReportPanel({
   streets,
@@ -9,7 +26,7 @@ export default function CitizenReportPanel({
   onSubmitReport,
 }) {
   const [streetId, setStreetId] = useState("ST-03");
-  const [depthCm, setDepthCm] = useState(45);
+  const [depthCm, setDepthCm] = useState("45");
   const [reporterName, setReporterName] = useState("Aarav M.");
   const [description, setDescription] = useState(
     "Waterlogging near curb and storm drain overflowing onto carriageway."
@@ -24,7 +41,7 @@ export default function CitizenReportPanel({
     try {
       const fd = new FormData();
       fd.append("street_id", streetId);
-      fd.append("reported_depth_cm", String(depthCm));
+      fd.append("reported_depth_cm", String(Number(depthCm) || 30));
       fd.append("reporter_name", reporterName);
       fd.append("description", description);
       fd.append("rainfall_mm_hr", String(rainfall));
@@ -40,135 +57,138 @@ export default function CitizenReportPanel({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <form className="card" onSubmit={handleSubmit}>
-        <div className="card-title">
-          <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <Camera size={15} color="#38bdf8" />
-            Report Waterlogging
-          </span>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-          <div>
-            <label className="field-label">Street / Pocket</label>
-            <select
-              className="select"
-              value={streetId}
-              onChange={(e) => setStreetId(e.target.value)}
+    <div className="flex flex-col gap-3">
+      <Card className="bg-slate-900/90 border border-slate-700/80">
+        <CardHeader className="text-sm font-bold flex items-center gap-2 pb-1">
+          <Camera size={15} className="text-sky-400" />
+          Report Waterlogging
+        </CardHeader>
+        <CardBody className="pt-2">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
+            <Select
+              size="sm"
+              label="Street / Pocket"
+              selectedKeys={streetId ? [streetId] : []}
+              onSelectionChange={(keys) => {
+                const first = Array.from(keys)[0];
+                if (first) setStreetId(String(first));
+              }}
             >
               {streets.map((s) => (
-                <option key={s.id} value={s.id}>
+                <SelectItem key={s.id} textValue={`${s.name} (${s.sector})`}>
                   {s.name} ({s.sector})
-                </option>
+                </SelectItem>
               ))}
-            </select>
-          </div>
+            </Select>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <div>
-              <label className="field-label">Water Depth (cm)</label>
-              <input
-                className="input"
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                size="sm"
                 type="number"
-                min="5"
-                max="200"
+                label="Water Depth (cm)"
                 value={depthCm}
-                onChange={(e) => setDepthCm(Number(e.target.value))}
-                required
+                onValueChange={setDepthCm}
+                min={5}
+                max={200}
+                isRequired
               />
-            </div>
-            <div>
-              <label className="field-label">Your Name</label>
-              <input
-                className="input"
-                type="text"
+              <Input
+                size="sm"
+                label="Your Name"
                 value={reporterName}
-                onChange={(e) => setReporterName(e.target.value)}
+                onValueChange={setReporterName}
               />
             </div>
-          </div>
 
-          <div>
-            <label className="field-label">Observation</label>
-            <textarea
-              className="textarea"
-              rows={2}
+            <Textarea
+              size="sm"
+              label="Observation"
+              minRows={2}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              required
+              onValueChange={setDescription}
+              isRequired
             />
-          </div>
 
-          <div>
-            <label className="field-label">Photo Evidence (optional)</label>
-            <input
-              type="file"
-              accept="image/*"
-              style={{ fontSize: "0.75rem", color: "#94a3b8" }}
-              onChange={(e) => setPhoto(e.target.files?.[0] || null)}
-            />
-          </div>
-
-          <button className="btn btn-primary" type="submit" disabled={submitting}>
-            <Send size={14} />
-            {submitting ? "Verifying against sensors & rain..." : "Submit & Auto-Verify"}
-          </button>
-        </div>
-
-        {lastResult?.report && (
-          <div
-            style={{
-              marginTop: 10,
-              padding: 9,
-              borderRadius: 8,
-              background: "rgba(15, 23, 42, 0.8)",
-              border: "1px solid #334155",
-              fontSize: "0.76rem",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 700 }}>
-                <CheckCircle2 size={14} color="#38bdf8" />
-                Verification Result
-              </span>
-              <span className={`badge badge-${lastResult.report.verification_status}`}>
-                {lastResult.report.verification_status.toUpperCase()}
-              </span>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">
+                Photo Evidence (optional)
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                className="text-xs text-slate-400"
+                onChange={(e) => setPhoto(e.target.files?.[0] || null)}
+              />
             </div>
-            <div style={{ color: "#cbd5e1", marginTop: 4 }}>
-              {lastResult.report.verification_reason}
-            </div>
-            {lastResult.alert_triggered && (
-              <div style={{ color: "#fca5a5", marginTop: 5, fontWeight: 600 }}>
-                Alert fired: {lastResult.alert_triggered.title} ({lastResult.alert_triggered.severity})
-              </div>
-            )}
-          </div>
-        )}
-      </form>
 
-      <div className="card">
-        <div className="card-title">Recent Citizen Reports ({reports.length})</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {reports.map((r) => (
-            <div key={r.id} className="street-list-item">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong style={{ fontSize: "0.78rem" }}>{r.sector}</strong>
-                <span className={`badge badge-${r.verification_status}`}>
-                  {r.verification_status} ({Math.round(r.confidence_score * 100)}%)
+            <Button
+              type="submit"
+              color="primary"
+              size="sm"
+              isLoading={submitting}
+              startContent={!submitting && <Send size={14} />}
+            >
+              {submitting ? "Verifying..." : "Submit & Auto-Verify"}
+            </Button>
+          </form>
+
+          {lastResult?.report && (
+            <div className="mt-3 p-2.5 rounded-lg bg-slate-950/80 border border-slate-700 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 font-bold text-slate-100">
+                  <CheckCircle2 size={14} className="text-sky-400" />
+                  Verification Result
                 </span>
+                <Chip
+                  size="sm"
+                  variant="flat"
+                  color={STATUS_COLOR[lastResult.report.verification_status] || "default"}
+                  className="font-bold uppercase"
+                >
+                  {lastResult.report.verification_status}
+                </Chip>
               </div>
-              <div style={{ fontSize: "0.75rem", color: "#e2e8f0", marginTop: 3 }}>
+              <div className="text-slate-300 mt-1">{lastResult.report.verification_reason}</div>
+              {lastResult.alert_triggered && (
+                <div className="text-red-300 mt-1.5 font-semibold">
+                  Alert fired: {lastResult.alert_triggered.title} (
+                  {lastResult.alert_triggered.severity})
+                </div>
+              )}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card className="bg-slate-900/90 border border-slate-700/80">
+        <CardHeader className="text-sm font-bold pb-1">
+          Recent Citizen Reports ({reports.length})
+        </CardHeader>
+        <CardBody className="gap-2 pt-2">
+          {reports.map((r) => (
+            <div
+              key={r.id}
+              className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs"
+            >
+              <div className="flex justify-between items-center gap-2">
+                <strong className="text-slate-100">{r.sector}</strong>
+                <Chip
+                  size="sm"
+                  variant="flat"
+                  color={STATUS_COLOR[r.verification_status] || "default"}
+                  className="font-bold"
+                >
+                  {r.verification_status} ({Math.round(r.confidence_score * 100)}%)
+                </Chip>
+              </div>
+              <div className="text-slate-200 mt-1">
                 ~{r.reported_depth_cm} cm — {r.description}
               </div>
-              <div style={{ fontSize: "0.7rem", color: "#94a3b8", marginTop: 3 }}>
-                {r.verification_reason}
-              </div>
+              <div className="text-[11px] text-slate-400 mt-1">{r.verification_reason}</div>
             </div>
           ))}
-        </div>
-      </div>
+        </CardBody>
+      </Card>
     </div>
   );
 }

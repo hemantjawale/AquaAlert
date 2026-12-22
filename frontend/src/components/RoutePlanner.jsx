@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Button, Card, CardBody, CardHeader, Chip, Select, SelectItem } from "@heroui/react";
 import { Navigation, ShieldCheck } from "lucide-react";
 
 export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRoute }) {
@@ -17,119 +18,127 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <form className="card" onSubmit={handleSearch}>
-        <div className="card-title">
-          <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <Navigation size={15} color="#38bdf8" />
+    <div className="flex flex-col gap-3">
+      <Card className="bg-slate-900/90 border border-slate-700/80">
+        <CardHeader className="flex justify-between items-center pb-1">
+          <span className="flex items-center gap-2 text-sm font-bold">
+            <Navigation size={15} className="text-sky-400" />
             Flood-Safe Route Finder
           </span>
           {routeData && (
-            <button
-              type="button"
-              className="btn"
-              style={{ padding: "3px 8px", fontSize: "0.7rem" }}
-              onClick={onClearRoute}
-            >
+            <Button size="sm" variant="bordered" className="h-6 text-xs px-2" onPress={onClearRoute}>
               Clear
-            </button>
+            </Button>
           )}
-        </div>
+        </CardHeader>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-          <div>
-            <label className="field-label">Origin</label>
-            <select
-              className="select"
-              value={origin}
-              onChange={(e) => setOrigin(e.target.value)}
+        <CardBody className="pt-2">
+          <form onSubmit={handleSearch} className="flex flex-col gap-2.5">
+            <Select
+              size="sm"
+              label="Origin"
+              selectedKeys={origin ? [origin] : []}
+              onSelectionChange={(keys) => {
+                const first = Array.from(keys)[0];
+                if (first) setOrigin(String(first));
+              }}
             >
               {nodes.map((n) => (
-                <option key={n.id} value={n.id}>
+                <SelectItem key={n.id} textValue={n.label}>
                   {n.label}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-          </div>
+            </Select>
 
-          <div>
-            <label className="field-label">Destination</label>
-            <select
-              className="select"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
+            <Select
+              size="sm"
+              label="Destination"
+              selectedKeys={destination ? [destination] : []}
+              onSelectionChange={(keys) => {
+                const first = Array.from(keys)[0];
+                if (first) setDestination(String(first));
+              }}
             >
               {nodes.map((n) => (
-                <option key={n.id} value={n.id}>
+                <SelectItem key={n.id} textValue={n.label}>
                   {n.label}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-          </div>
+            </Select>
 
-          <button className="btn btn-primary" type="submit" disabled={loading || origin === destination}>
-            {loading ? "Computing safe path..." : "Compare Standard vs. Safe Route"}
-          </button>
-        </div>
-      </form>
+            <Button
+              type="submit"
+              color="primary"
+              size="sm"
+              isLoading={loading}
+              isDisabled={origin === destination}
+            >
+              Compare Standard vs. Safe Route
+            </Button>
+          </form>
+        </CardBody>
+      </Card>
 
       {routeData && (
-        <div className="card" style={{ fontSize: "0.77rem" }}>
-          <div className="card-title">
-            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <ShieldCheck size={15} color="#4ade80" />
+        <Card className="bg-slate-900/90 border border-slate-700/80 text-xs">
+          <CardHeader className="flex justify-between items-center pb-1">
+            <span className="flex items-center gap-2 text-sm font-bold">
+              <ShieldCheck size={15} className="text-emerald-400" />
               Route Comparison
             </span>
-            <span className={`badge ${routeData.safe_route.is_safe ? "badge-Low" : "badge-High"}`}>
+            <Chip
+              size="sm"
+              variant="flat"
+              color={routeData.safe_route.is_safe ? "success" : "warning"}
+              className="font-bold"
+            >
               {routeData.safe_route.is_safe ? "Flood-Free Detour" : "Partial Risk"}
-            </span>
-          </div>
+            </Chip>
+          </CardHeader>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
-            <div className="stat-box">
-              <div style={{ fontSize: "0.7rem", color: "#f43f5e", fontWeight: 700 }}>
-                Standard Shortest
+          <CardBody className="gap-3 pt-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg bg-slate-950/60 border border-slate-800 p-2 text-center">
+                <div className="text-[11px] font-bold text-rose-400">Standard Shortest</div>
+                <div className="text-base font-extrabold mt-0.5">
+                  {(routeData.normal_route.distance_m / 1000).toFixed(2)} km
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  ETA {routeData.normal_route.eta_min} min •{" "}
+                  {routeData.normal_route.flooded_segments.length} flooded
+                </div>
               </div>
-              <div style={{ fontWeight: 800, fontSize: "0.95rem", marginTop: 2 }}>
-                {(routeData.normal_route.distance_m / 1000).toFixed(2)} km
-              </div>
-              <div style={{ color: "#94a3b8", fontSize: "0.7rem" }}>
-                ETA {routeData.normal_route.eta_min} min •{" "}
-                {routeData.normal_route.flooded_segments.length} flooded
+
+              <div className="rounded-lg bg-slate-950/60 border border-slate-800 p-2 text-center">
+                <div className="text-[11px] font-bold text-sky-400">Safe Detour (Cyan)</div>
+                <div className="text-base font-extrabold mt-0.5">
+                  {(routeData.safe_route.distance_m / 1000).toFixed(2)} km
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  ETA {routeData.safe_route.eta_min} min •{" "}
+                  {routeData.safe_route.flooded_segments.length} flooded
+                </div>
               </div>
             </div>
 
-            <div className="stat-box">
-              <div style={{ fontSize: "0.7rem", color: "#38bdf8", fontWeight: 700 }}>
-                Safe Detour (Cyan)
+            {routeData.avoided_flooded_streets.length > 0 ? (
+              <div>
+                <strong className="text-orange-300">Avoided Flooded Streets:</strong>
+                <ul className="list-disc pl-4 mt-1 text-slate-300 space-y-1">
+                  {routeData.avoided_flooded_streets.map((s) => (
+                    <li key={s.id}>
+                      <strong>{s.name}</strong> ({s.severity}) — {s.reason}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <div style={{ fontWeight: 800, fontSize: "0.95rem", marginTop: 2 }}>
-                {(routeData.safe_route.distance_m / 1000).toFixed(2)} km
+            ) : (
+              <div className="text-emerald-400">
+                Standard shortest path is currently clear of High/Severe flooding.
               </div>
-              <div style={{ color: "#94a3b8", fontSize: "0.7rem" }}>
-                ETA {routeData.safe_route.eta_min} min •{" "}
-                {routeData.safe_route.flooded_segments.length} flooded
-              </div>
-            </div>
-          </div>
-
-          {routeData.avoided_flooded_streets.length > 0 ? (
-            <div>
-              <strong style={{ color: "#fb923c" }}>Avoided Flooded Streets:</strong>
-              <ul style={{ paddingLeft: 16, marginTop: 4, color: "#cbd5e1" }}>
-                {routeData.avoided_flooded_streets.map((s) => (
-                  <li key={s.id} style={{ marginBottom: 3 }}>
-                    <strong>{s.name}</strong> ({s.severity}) — {s.reason}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <div style={{ color: "#4ade80" }}>
-              Standard shortest path is currently clear of High/Severe flooding.
-            </div>
-          )}
-        </div>
+            )}
+          </CardBody>
+        </Card>
       )}
     </div>
   );

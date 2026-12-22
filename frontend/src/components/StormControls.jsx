@@ -1,4 +1,5 @@
 import React from "react";
+import { Button, Card, CardBody, CardHeader, Chip, Slider, Switch } from "@heroui/react";
 import { CloudRain, RefreshCw, Waves } from "lucide-react";
 
 export default function StormControls({
@@ -12,117 +13,97 @@ export default function StormControls({
   loadingWeather,
 }) {
   return (
-    <div className="card">
-      <div className="card-title">
-        <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <CloudRain size={16} color="#38bdf8" />
-          Storm Simulator & Open-Meteo
-        </span>
-        <button
-          className="btn"
-          style={{ padding: "4px 8px", fontSize: "0.72rem" }}
-          onClick={onSyncWeather}
-          disabled={loadingWeather}
-          title="Sync with live Open-Meteo rainfall for Vashi"
-        >
-          <RefreshCw size={12} />
-          {loadingWeather ? "Syncing..." : "Live Sync"}
-        </button>
-      </div>
-
-      {weather && (
-        <div
-          style={{
-            fontSize: "0.74rem",
-            color: "#94a3b8",
-            marginBottom: 10,
-            display: "flex",
-            justifyContent: "space-between",
-          }}
-        >
-          <span>
-            Open-Meteo: <strong style={{ color: "#e2e8f0" }}>{weather.current_rain_mm_hr} mm/hr</strong>{" "}
-            (6h peak: {weather.peak_next_6h_mm_hr} mm/hr)
-          </span>
-          <span>{weather.temperature_c}°C</span>
+    <Card className="bg-slate-900/90 border border-slate-700/80">
+      <CardHeader className="flex justify-between items-center pb-1">
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+          <CloudRain size={16} className="text-sky-400" />
+          <span>Storm Simulator &amp; Open-Meteo</span>
         </div>
-      )}
+        <Button
+          size="sm"
+          variant="flat"
+          color="primary"
+          isLoading={loadingWeather}
+          startContent={!loadingWeather && <RefreshCw size={13} />}
+          onPress={onSyncWeather}
+        >
+          Live Sync
+        </Button>
+      </CardHeader>
 
-      <div className="slider-row">
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem" }}>
-          <span>Simulated Rainfall</span>
-          <strong style={{ color: "#38bdf8" }}>{rainfall} mm/hr</strong>
-        </div>
-        <input
-          type="range"
-          min="0"
-          max="140"
-          step="5"
+      <CardBody className="gap-3 pt-2">
+        {weather && (
+          <div className="flex justify-between text-xs text-slate-400">
+            <span>
+              Open-Meteo:{" "}
+              <strong className="text-slate-200">{weather.current_rain_mm_hr} mm/hr</strong> (6h peak:{" "}
+              {weather.peak_next_6h_mm_hr} mm/hr)
+            </span>
+            <span>{weather.temperature_c}°C</span>
+          </div>
+        )}
+
+        <Slider
+          size="sm"
+          step={5}
+          minValue={0}
+          maxValue={140}
+          label="Simulated Rainfall"
+          getValue={(v) => `${v} mm/hr`}
           value={rainfall}
-          onChange={(e) => onRainfallChange(Number(e.target.value))}
+          onChange={(val) => onRainfallChange(Array.isArray(val) ? val[0] : val)}
+          color={rainfall >= 70 ? "danger" : rainfall >= 35 ? "warning" : "primary"}
         />
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+
+        <div className="flex gap-1.5 flex-wrap">
           {[
             { label: "Light (10)", val: 10 },
             { label: "Moderate (35)", val: 35 },
             { label: "Cloudburst (75)", val: 75 },
             { label: "Extreme (110)", val: 110 },
           ].map((p) => (
-            <button
+            <Button
               key={p.val}
-              className="btn"
-              style={{
-                padding: "4px 8px",
-                fontSize: "0.7rem",
-                borderColor: rainfall === p.val ? "#38bdf8" : undefined,
-              }}
-              onClick={() => onRainfallChange(p.val)}
+              size="sm"
+              variant={rainfall === p.val ? "solid" : "bordered"}
+              color={rainfall === p.val ? "primary" : "default"}
+              className="h-7 text-xs px-2.5"
+              onPress={() => onRainfallChange(p.val)}
             >
               {p.label}
-            </button>
+            </Button>
           ))}
         </div>
-      </div>
 
-      <label
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          marginTop: 10,
-          fontSize: "0.8rem",
-          cursor: "pointer",
-        }}
-      >
-        <input
-          type="checkbox"
-          checked={highTide}
-          onChange={(e) => onHighTideChange(e.target.checked)}
-        />
-        <Waves size={15} color="#38bdf8" />
-        <span>Vashi Creek High Tide (+4.5m backflow)</span>
-      </label>
+        <Switch
+          size="sm"
+          isSelected={highTide}
+          onValueChange={onHighTideChange}
+          color="primary"
+        >
+          <span className="flex items-center gap-1.5 text-xs text-slate-200">
+            <Waves size={14} className="text-sky-400" />
+            Vashi Creek High Tide (+4.5m backflow)
+          </span>
+        </Switch>
 
-      {summary && (
-        <div className="stat-grid" style={{ marginTop: 12 }}>
-          <div className="stat-box">
-            <div className="stat-val" style={{ color: "#4ade80" }}>{summary.Low}</div>
-            <div className="stat-lbl">Low</div>
+        {summary && (
+          <div className="grid grid-cols-4 gap-1.5 pt-1">
+            <Chip size="sm" variant="flat" color="success" className="w-full max-w-none justify-center font-bold">
+              Low: {summary.Low}
+            </Chip>
+            <Chip size="sm" variant="flat" color="warning" className="w-full max-w-none justify-center font-bold">
+              Med: {summary.Medium}
+            </Chip>
+            <Chip size="sm" variant="flat" className="w-full max-w-none justify-center font-bold bg-orange-500/20 text-orange-300">
+              High: {summary.High}
+            </Chip>
+            <Chip size="sm" variant="flat" color="danger" className="w-full max-w-none justify-center font-bold">
+              Sev: {summary.Severe}
+            </Chip>
           </div>
-          <div className="stat-box">
-            <div className="stat-val" style={{ color: "#fde047" }}>{summary.Medium}</div>
-            <div className="stat-lbl">Med</div>
-          </div>
-          <div className="stat-box">
-            <div className="stat-val" style={{ color: "#fb923c" }}>{summary.High}</div>
-            <div className="stat-lbl">High</div>
-          </div>
-          <div className="stat-box">
-            <div className="stat-val" style={{ color: "#f87171" }}>{summary.Severe}</div>
-            <div className="stat-lbl">Severe</div>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </CardBody>
+    </Card>
   );
 }

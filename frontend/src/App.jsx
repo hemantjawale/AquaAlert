@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Droplets, Layers } from "lucide-react";
+import { AlertTriangle, Layers, Shield } from "lucide-react";
 import { api } from "./api";
 import AuthorityDashboard from "./components/AuthorityDashboard";
 import CitizenReportPanel from "./components/CitizenReportPanel";
@@ -9,15 +9,20 @@ import StormControls from "./components/StormControls";
 import StreetInspector from "./components/StreetInspector";
 
 const SEVERITY_BADGE = {
-  Low: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
-  Medium: "bg-yellow-500/20 text-yellow-300 border-yellow-500/40",
-  High: "bg-orange-500/20 text-orange-300 border-orange-500/40",
-  Severe: "bg-red-500/20 text-red-300 border-red-500/40",
+  Low: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+  Medium: "bg-yellow-500/15 text-yellow-300 border-yellow-500/40",
+  High: "bg-orange-500/15 text-orange-300 border-orange-500/40",
+  Severe: "bg-red-500/15 text-red-300 border-red-500/40",
 };
 
 export default function App() {
   const [rainfall, setRainfall] = useState(25);
   const [highTide, setHighTide] = useState(false);
+  const [pumpFailure, setPumpFailure] = useState(false);
+  const [blockedDrains, setBlockedDrains] = useState(false);
+  const [preventiveIntervention, setPreventiveIntervention] = useState(false);
+  const [interventionDelta, setInterventionDelta] = useState(null);
+
   const [weather, setWeather] = useState(null);
   const [loadingWeather, setLoadingWeather] = useState(false);
   const [network, setNetwork] = useState({
@@ -39,16 +44,22 @@ export default function App() {
   const [showSensors, setShowSensors] = useState(true);
   const [showHistory, setShowHistory] = useState(true);
 
-  const refreshOperationalState = async (rainVal, tideVal) => {
+  const refreshOperationalState = async (rainVal, tideVal, pFail, bDrains, prevInt) => {
     try {
-      const [net, alts, auth] = await Promise.all([
-        api.getNetwork(rainVal, tideVal, true),
+      const [net, alts, auth, delta] = await Promise.all([
+        api.getNetwork(rainVal, tideVal, true, {
+          pumpFailure: pFail,
+          blockedDrains: bDrains,
+          preventiveIntervention: prevInt,
+        }),
         api.getAlerts(),
         api.getAuthorityRecommendations(rainVal, tideVal),
+        api.compareSimulation(rainVal, tideVal, pFail, bDrains),
       ]);
       setNetwork(net);
       setAlerts(alts);
       setAuthorityData(auth);
+      setInterventionDelta(delta);
 
       if (lastRouteQuery) {
         const rt = await api.getRoute(
@@ -86,31 +97,61 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    refreshOperationalState(rainfall, highTide);
-  }, [rainfall, highTide]);
+    refreshOperationalState(
+      rainfall,
+      highTide,
+      pumpFailure,
+      blockedDrains,
+      preventiveIntervention
+    );
+  }, [rainfall, highTide, pumpFailure, blockedDrains, preventiveIntervention]);
 
   const handleReportSubmit = async (formData) => {
     const res = await api.submitReport(formData);
     setReports(await api.getReports());
-    await refreshOperationalState(rainfall, highTide);
+    await refreshOperationalState(
+      rainfall,
+      highTide,
+      pumpFailure,
+      blockedDrains,
+      preventiveIntervention
+    );
     return res;
   };
 
   const handleUpdateReportStatus = async (reportId, verification_status) => {
     await api.updateReport(reportId, { verification_status });
     setReports(await api.getReports());
-    await refreshOperationalState(rainfall, highTide);
+    await refreshOperationalState(
+      rainfall,
+      highTide,
+      pumpFailure,
+      blockedDrains,
+      preventiveIntervention
+    );
   };
 
   const handleDeleteReport = async (reportId) => {
     await api.deleteReport(reportId);
     setReports(await api.getReports());
-    await refreshOperationalState(rainfall, highTide);
+    await refreshOperationalState(
+      rainfall,
+      highTide,
+      pumpFailure,
+      blockedDrains,
+      preventiveIntervention
+    );
   };
 
   const handleUpdateDrain = async (streetId, baseline_drain_load_pct) => {
     await api.updateStreet(streetId, { baseline_drain_load_pct });
-    await refreshOperationalState(rainfall, highTide);
+    await refreshOperationalState(
+      rainfall,
+      highTide,
+      pumpFailure,
+      blockedDrains,
+      preventiveIntervention
+    );
   };
 
   const handleCreateAlert = async (payload) => {
@@ -146,34 +187,42 @@ export default function App() {
 
   return (
     <>
-      <header className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800 gap-4 z-[1000]">
-        <div className="flex items-center gap-2.5">
-          <Droplets size={24} className="text-sky-400 shrink-0" />
+      <header className="flex items-center justify-between px-4 py-2 bg-[#161b22] border-b border-[#30363d] gap-4 z-[1000]">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded bg-blue-600/20 border border-blue-500/40 flex items-center justify-center">
+            <Shield size={18} className="text-blue-400" />
+          </div>
           <div>
-            <h1 className="text-base font-bold tracking-tight text-slate-100">
-              AquaAlert — Vashi, Navi Mumbai
-            </h1>
-            <div className="text-xs text-slate-300">
-              Street-level flood prediction, crowdsourced verification &amp; emergency routing
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-bold tracking-wide text-slate-100 uppercase">
+                Jalrakshak AI
+              </h1>
+              <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-slate-300 font-medium">
+                Vashi Ward Pilot • PS-04
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-400">
+              01 Predict → 02 Simulate Drainage Twin → 03 Coordinate Response
             </div>
           </div>
         </div>
+
         <div className="flex items-center gap-2 flex-wrap">
           {topAlert && (
             <button
               type="button"
               onClick={() => setActiveTab("authority")}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-600 text-white shadow-sm hover:bg-red-500"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white hover:bg-red-500"
             >
               <AlertTriangle size={13} />
               {alerts.length} Active Alert{alerts.length > 1 ? "s" : ""}: {topAlert.sector}
             </button>
           )}
-          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+          <span className="px-2 py-0.5 rounded text-[11px] bg-[#0d1117] text-slate-300 border border-[#30363d]">
             Simulated Drainage &amp; Sensors
           </span>
-          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
-            SRTM + Open-Meteo + RF
+          <span className="px-2 py-0.5 rounded text-[11px] bg-[#0d1117] text-slate-300 border border-[#30363d]">
+            SRTM + Open-Meteo + ML
           </span>
         </div>
       </header>
@@ -185,16 +234,23 @@ export default function App() {
             onRainfallChange={setRainfall}
             highTide={highTide}
             onHighTideChange={setHighTide}
+            pumpFailure={pumpFailure}
+            onPumpFailureChange={setPumpFailure}
+            blockedDrains={blockedDrains}
+            onBlockedDrainsChange={setBlockedDrains}
+            preventiveIntervention={preventiveIntervention}
+            onPreventiveChange={setPreventiveIntervention}
+            interventionDelta={interventionDelta}
             weather={weather}
             onSyncWeather={syncWeather}
             summary={network.summary}
             loadingWeather={loadingWeather}
           />
 
-          <div className="rounded-xl bg-slate-900/95 border border-slate-700/80 p-3.5">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-100 mb-2.5">
-              <Layers size={15} className="text-sky-400 shrink-0" />
-              <span>Map Layers</span>
+          <div className="ops-panel">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-200 mb-2">
+              <Layers size={14} className="text-blue-400 shrink-0" />
+              <span>GIS Map Layers</span>
             </div>
             <div className="flex gap-5 text-xs text-slate-200">
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -202,7 +258,7 @@ export default function App() {
                   type="checkbox"
                   checked={showSensors}
                   onChange={(e) => setShowSensors(e.target.checked)}
-                  className="w-4 h-4 accent-sky-400 rounded cursor-pointer shrink-0"
+                  className="w-4 h-4 accent-blue-500 rounded cursor-pointer shrink-0"
                 />
                 <span>IoT Sensors ({network.sensors.length})</span>
               </label>
@@ -211,7 +267,7 @@ export default function App() {
                   type="checkbox"
                   checked={showHistory}
                   onChange={(e) => setShowHistory(e.target.checked)}
-                  className="w-4 h-4 accent-purple-400 rounded cursor-pointer shrink-0"
+                  className="w-4 h-4 accent-purple-500 rounded cursor-pointer shrink-0"
                 />
                 <span>Past Hotspots ({network.historical_spots.length})</span>
               </label>
@@ -221,7 +277,7 @@ export default function App() {
           <StreetInspector street={selectedStreet} onUpdateDrain={handleUpdateDrain} />
 
           {network.model_note && (
-            <div className="text-[11px] text-slate-300 px-1 pb-2 leading-relaxed">
+            <div className="text-[11px] text-slate-400 px-1 pb-2 leading-relaxed">
               {network.model_note}
             </div>
           )}
@@ -240,21 +296,21 @@ export default function App() {
         />
 
         <aside className="sidebar-right">
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 shrink-0">
+          <div className="grid grid-cols-4 gap-1 p-1 rounded bg-[#0d1117] border border-[#30363d] shrink-0">
             {[
-              { id: "streets", label: "Streets" },
-              { id: "citizen", label: `Citizen (${reports.length})` },
-              { id: "authority", label: `Alerts (${alerts.length})` },
-              { id: "route", label: "Route" },
+              { id: "streets", label: "Risk Rank" },
+              { id: "citizen", label: `Reports (${reports.length})` },
+              { id: "authority", label: `Response (${alerts.length})` },
+              { id: "route", label: "Routing" },
             ].map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`py-1.5 px-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                className={`py-1.5 px-1 rounded text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   activeTab === t.id
-                    ? "bg-sky-600 text-white shadow"
-                    : "text-slate-300 hover:text-white hover:bg-slate-800/60"
+                    ? "bg-blue-600 text-white"
+                    : "text-slate-300 hover:text-white hover:bg-[#161b22]"
                 }`}
               >
                 {t.label}
@@ -263,28 +319,30 @@ export default function App() {
           </div>
 
           {activeTab === "streets" && (
-            <div className="rounded-xl bg-slate-900/95 border border-slate-700/80 p-3.5 flex flex-col gap-2">
-              <div className="text-sm font-bold text-slate-100">
-                Risk-Ranked Streets ({sortedStreets.length})
+            <div className="ops-panel flex flex-col gap-2">
+              <div className="flex justify-between items-center">
+                <span className="ops-section-label">
+                  03 Respond • Vulnerable Streets ({sortedStreets.length})
+                </span>
               </div>
               {sortedStreets.map((st) => (
                 <div
                   key={st.id}
                   onClick={() => setSelectedStreetId(st.id)}
-                  className={`p-2.5 rounded-lg cursor-pointer transition-colors border ${
+                  className={`p-2.5 rounded cursor-pointer transition-colors border ${
                     st.id === selectedStreetId
-                      ? "bg-slate-800/95 border-sky-400"
-                      : "bg-slate-950/70 border-slate-800 hover:border-slate-600"
+                      ? "bg-[#161b22] border-blue-500"
+                      : "bg-[#161b22]/50 border-[#30363d] hover:border-slate-500"
                   }`}
                 >
                   <div className="flex justify-between items-center gap-2">
                     <strong className="text-xs text-slate-100 leading-snug">{st.name}</strong>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-extrabold text-slate-200 bg-slate-800 px-1.5 py-0.5 rounded">
+                      <span className="text-[11px] font-bold text-slate-200 bg-[#0d1117] border border-[#30363d] px-1.5 py-0.5 rounded">
                         {st.risk_score}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
                           SEVERITY_BADGE[st.severity] || ""
                         }`}
                       >

@@ -124,3 +124,23 @@ def test_dry_weather_zero_depth_and_crud_endpoints():
         alt_id = alt.json()["id"]
         assert client.patch(f"/api/alerts/{alt_id}", json={"active": False}).status_code == 200
         assert client.delete(f"/api/alerts/{alt_id}").status_code == 200
+
+
+def test_digital_twin_pump_failure_and_uncertainty():
+    with TestClient(app) as client:
+        base = client.get("/api/network?rainfall_mm_hr=30&high_tide=false").json()
+        stressed = client.get(
+            "/api/network?rainfall_mm_hr=30&high_tide=false&pump_failure=true&blocked_drains=true"
+        ).json()
+
+        pbm_base = next(s for s in base["streets"] if s["id"] == "ST-04")
+        pbm_stress = next(s for s in stressed["streets"] if s["id"] == "ST-04")
+        assert pbm_stress["risk_score"] > pbm_base["risk_score"]
+        assert "uncertainty_margin" in pbm_base
+        assert 50 <= pbm_base["confidence_pct"] <= 100
+
+        comp = client.get(
+            "/api/simulate/compare?rainfall_mm_hr=65&high_tide=true&pump_failure=true&blocked_drains=true"
+        ).json()
+        assert comp["streets_protected"] >= 1
+        assert comp["depth_reduction_cm"] > 0.0

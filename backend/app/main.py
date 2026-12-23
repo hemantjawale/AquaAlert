@@ -46,8 +46,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AquaAlert — Navi Mumbai Flood Intelligence",
-    version="1.0.0",
+    title="Jalrakshak AI — Navi Mumbai Flood Intelligence (PS-04)",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -168,6 +168,8 @@ def _score_current(
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
+        "platform": "Jalrakshak AI",
+        "team": "JSHS (PS-04)",
         "locality": "Vashi, Navi Mumbai",
         "database": "postgresql+postgis" if USING_POSTGRES else "sqlite-fallback",
     }

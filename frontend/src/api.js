@@ -12,9 +12,22 @@ async function request(path, options = {}) {
 export const api = {
   getWeather: () => request("/weather"),
   getNodes: () => request("/nodes"),
-  getNetwork: (rainfall, highTide, syncAlerts = false) =>
+  getNetwork: (
+    rainfall,
+    highTide,
+    syncAlerts = false,
+    { pumpFailure = false, blockedDrains = false, preventiveIntervention = false } = {}
+  ) =>
     request(
-      `/network?rainfall_mm_hr=${encodeURIComponent(rainfall)}&high_tide=${highTide}&sync_alerts=${syncAlerts}`
+      `/network?rainfall_mm_hr=${encodeURIComponent(
+        rainfall
+      )}&high_tide=${highTide}&pump_failure=${pumpFailure}&blocked_drains=${blockedDrains}&preventive_intervention=${preventiveIntervention}&sync_alerts=${syncAlerts}`
+    ),
+  compareSimulation: (rainfall, highTide, pumpFailure, blockedDrains) =>
+    request(
+      `/simulate/compare?rainfall_mm_hr=${encodeURIComponent(
+        rainfall
+      )}&high_tide=${highTide}&pump_failure=${pumpFailure}&blocked_drains=${blockedDrains}`
     ),
   updateStreet: (streetId, payload) =>
     request(`/streets/${encodeURIComponent(streetId)}`, {

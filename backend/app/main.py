@@ -25,7 +25,7 @@ from app.models import (
 from app.seed_data import NODES, seed_database
 from app.services.alerts import fire_report_alert, sync_storm_alerts
 from app.services.authority import build_authority_recommendations
-from app.services.predictor import score_network
+from app.services.predictor import compare_interventions, score_network
 from app.services.routing import compute_routes
 from app.services.verification import verify_citizen_report
 from app.services.weather import fetch_open_meteo_forecast
@@ -141,7 +141,14 @@ class UnitCreate(BaseModel):
     base_lon: float = 72.9986
 
 
-def _score_current(db: Session, rainfall_mm_hr: float, high_tide: bool) -> dict[str, Any]:
+def _score_current(
+    db: Session,
+    rainfall_mm_hr: float,
+    high_tide: bool,
+    pump_failure: bool = False,
+    blocked_drains: bool = False,
+    preventive_intervention: bool = False,
+) -> dict[str, Any]:
     streets = db.query(StreetSegment).all()
     sensors = db.query(WaterSensor).all()
     reports = db.query(CitizenReport).all()
@@ -151,6 +158,9 @@ def _score_current(db: Session, rainfall_mm_hr: float, high_tide: bool) -> dict[
         reports=reports,
         rainfall_mm_hr=rainfall_mm_hr,
         high_tide=high_tide,
+        pump_failure=pump_failure,
+        blocked_drains=blocked_drains,
+        preventive_intervention=preventive_intervention,
     )
 
 
@@ -177,10 +187,20 @@ def get_nodes() -> list[dict[str, Any]]:
 def get_network(
     rainfall_mm_hr: float = Query(18.0, ge=0.0, le=200.0),
     high_tide: bool = Query(False),
+    pump_failure: bool = Query(False),
+    blocked_drains: bool = Query(False),
+    preventive_intervention: bool = Query(False),
     sync_alerts: bool = Query(False),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    scored = _score_current(db, rainfall_mm_hr=rainfall_mm_hr, high_tide=high_tide)
+    scored = _score_current(
+        db,
+        rainfall_mm_hr=rainfall_mm_hr,
+        high_tide=high_tide,
+        pump_failure=pump_failure,
+        blocked_drains=blocked_drains,
+        preventive_intervention=preventive_intervention,
+    )
     if sync_alerts:
         sync_storm_alerts(db, scored["streets"], rainfall_mm_hr)
 
@@ -200,6 +220,25 @@ def get_network(
         for h in spots
     ]
     return scored
+
+
+@app.get("/api/simulate/compare")
+def simulate_compare(
+    rainfall_mm_hr: float = Query(40.0, ge=0.0, le=200.0),
+    high_tide: bool = Query(False),
+    pump_failure: bool = Query(False),
+    blocked_drains: bool = Query(False),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return compare_interventions(
+        streets=db.query(StreetSegment).all(),
+        sensors=db.query(WaterSensor).all(),
+        reports=db.query(CitizenReport).all(),
+        rainfall_mm_hr=rainfall_mm_hr,
+        high_tide=high_tide,
+        pump_failure=pump_failure,
+        blocked_drains=blocked_drains,
+    )
 
 
 @app.get("/api/reports")

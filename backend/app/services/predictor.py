@@ -116,7 +116,7 @@ class _MLModelWrapper:
         rf.fit(X, y)
         return cls(model=rf)
 
-    def predict_one(
+    def predict_one_with_uncertainty(
         self,
         elevation_m: float,
         drain_capacity_mm_hr: float,
@@ -125,7 +125,8 @@ class _MLModelWrapper:
         rainfall_mm_hr: float,
         high_tide: bool,
         verified_reports_count: int,
-    ) -> float:
+    ) -> tuple[float, float]:
+        """Return (mean_ml_score, tree_std_dev) across Random Forest estimators."""
         features = np.array(
             [
                 [
@@ -139,7 +140,10 @@ class _MLModelWrapper:
                 ]
             ]
         )
-        return round(float(np.clip(self.model.predict(features)[0], 0.0, 100.0)), 1)
+        tree_preds = np.array([tree.predict(features)[0] for tree in self.model.estimators_])
+        mean_val = float(np.clip(np.mean(tree_preds), 0.0, 100.0))
+        std_val = float(np.std(tree_preds))
+        return round(mean_val, 1), round(std_val, 1)
 
 
 _ML_MODEL = _MLModelWrapper.train_synthetic()
@@ -202,8 +206,11 @@ def score_network(
     reports: list[CitizenReport],
     rainfall_mm_hr: float,
     high_tide: bool = False,
+    pump_failure: bool = False,
+    blocked_drains: bool = False,
+    preventive_intervention: bool = False,
 ) -> dict[str, Any]:
-    """Score every street segment and simulated sensor for the given storm parameters."""
+    """Score every street segment and simulated sensor for the given Digital Twin scenario."""
     sensor_by_street = {s.street_id: s for s in sensors}
     verified_counts: dict[str, int] = {}
     for r in reports:
@@ -215,27 +222,45 @@ def score_network(
 
     for st in streets:
         v_count = verified_counts.get(st.id, 0)
+
+        # Digital Twin scenario modifiers (02 SIMULATE)
+        eff_cap = st.drain_capacity_mm_hr
+        eff_base_load = st.baseline_drain_load_pct
+        if blocked_drains:
+            eff_base_load = min(98.0, eff_base_load + 22.0)
+        if pump_failure and st.elevation_m < 4.5:
+            eff_cap = max(14.0, eff_cap * 0.65)
+        if preventive_intervention:
+            eff_base_load = max(15.0, eff_base_load - 28.0)
+            eff_cap = eff_cap * 1.25
+
         rule_score, drain_load_pct, overflow_ratio = _compute_rule_score(
             elevation_m=st.elevation_m,
-            drain_capacity_mm_hr=st.drain_capacity_mm_hr,
-            baseline_drain_load_pct=st.baseline_drain_load_pct,
+            drain_capacity_mm_hr=eff_cap,
+            baseline_drain_load_pct=eff_base_load,
             past_flood_score=st.past_flood_score,
             rainfall_mm_hr=rainfall_mm_hr,
             high_tide=high_tide,
             verified_reports_count=v_count,
         )
-        ml_score = _ML_MODEL.predict_one(
+        ml_score, tree_std = _ML_MODEL.predict_one_with_uncertainty(
             elevation_m=st.elevation_m,
-            drain_capacity_mm_hr=st.drain_capacity_mm_hr,
-            baseline_drain_load_pct=st.baseline_drain_load_pct,
+            drain_capacity_mm_hr=eff_cap,
+            baseline_drain_load_pct=eff_base_load,
             past_flood_score=st.past_flood_score,
             rainfall_mm_hr=rainfall_mm_hr,
             high_tide=high_tide,
             verified_reports_count=v_count,
         )
-        # Blend 60% transparent rule score + 40% Random Forest
+        # Blend 60% transparent rule score + 40% ML ensemble
         ensemble_score = round(0.6 * rule_score + 0.4 * ml_score, 1)
         severity = classify_severity(ensemble_score)
+
+        # Confidence & uncertainty margin (higher when IoT sensor or verified report corroborates)
+        has_sensor = st.id in sensor_by_street
+        base_conf = 74.0 + (10.0 if has_sensor else 0.0) + min(10.0, v_count * 5.0)
+        confidence_pct = round(max(62.0, min(96.0, base_conf - tree_std * 0.6)), 0)
+        uncertainty_margin = round(max(2.5, min(14.0, tree_std * 0.85 + (0.0 if has_sensor else 2.0))), 1)
 
         # Estimated standing water depth (cm): 0 cm when dry unless high-tide coastal backflow or verified report
         if rainfall_mm_hr < 1.0 and not (high_tide and st.elevation_m < 3.5) and v_count == 0:
@@ -284,6 +309,10 @@ def score_network(
             sensor_cm=sensor_reading_cm,
             verified_reports_count=v_count,
         )
+        if pump_failure and st.elevation_m < 4.5:
+            reason = f"{reason}; pump outage (-35% cap)"
+        if blocked_drains:
+            reason = f"{reason}; silt-blocked drains"
 
         scored_streets.append(
             {
@@ -295,13 +324,15 @@ def score_network(
                 "coordinates": st.coordinates,
                 "length_m": st.length_m,
                 "elevation_m": st.elevation_m,
-                "drain_capacity_mm_hr": st.drain_capacity_mm_hr,
+                "drain_capacity_mm_hr": round(eff_cap, 1),
                 "drain_load_pct": drain_load_pct,
                 "past_flood_score": st.past_flood_score,
                 "is_critical_corridor": st.is_critical_corridor,
                 "rule_score": rule_score,
                 "ml_score": ml_score,
                 "risk_score": ensemble_score,
+                "uncertainty_margin": uncertainty_margin,
+                "confidence_pct": confidence_pct,
                 "severity": severity,
                 "color": SEVERITY_COLORS[severity],
                 "predicted_depth_cm": predicted_depth_cm,
@@ -319,12 +350,49 @@ def score_network(
     return {
         "rainfall_mm_hr": rainfall_mm_hr,
         "high_tide": high_tide,
+        "pump_failure": pump_failure,
+        "blocked_drains": blocked_drains,
+        "preventive_intervention": preventive_intervention,
         "summary": counts,
         "model_note": (
-            "Ensemble = 60% physics/drainage rule score + 40% Random Forest trained on "
+            "Ensemble = 60% drainage rule score + 40% tree-ensemble ML trained on "
             "synthetic rule-derived scenarios (not real-world gauge accuracy). "
             "Drainage capacities and sensor readings are simulated."
         ),
         "streets": scored_streets,
         "sensors": scored_sensors,
+    }
+
+
+def compare_interventions(
+    streets: list[StreetSegment],
+    sensors: list[WaterSensor],
+    reports: list[CitizenReport],
+    rainfall_mm_hr: float,
+    high_tide: bool,
+    pump_failure: bool,
+    blocked_drains: bool,
+) -> dict[str, Any]:
+    """Compare current scenario vs. preventive intervention (desilting + mobile pump boost)."""
+    baseline = score_network(
+        streets, sensors, reports, rainfall_mm_hr, high_tide, pump_failure, blocked_drains, False
+    )
+    mitigated = score_network(
+        streets, sensors, reports, rainfall_mm_hr, high_tide, False, False, True
+    )
+    base_high_sev = baseline["summary"]["High"] + baseline["summary"]["Severe"]
+    mit_high_sev = mitigated["summary"]["High"] + mitigated["summary"]["Severe"]
+    base_avg_depth = round(
+        sum(s["predicted_depth_cm"] for s in baseline["streets"]) / max(1, len(baseline["streets"])), 1
+    )
+    mit_avg_depth = round(
+        sum(s["predicted_depth_cm"] for s in mitigated["streets"]) / max(1, len(mitigated["streets"])), 1
+    )
+    return {
+        "baseline_high_severe_streets": base_high_sev,
+        "mitigated_high_severe_streets": mit_high_sev,
+        "streets_protected": max(0, base_high_sev - mit_high_sev),
+        "baseline_avg_depth_cm": base_avg_depth,
+        "mitigated_avg_depth_cm": mit_avg_depth,
+        "depth_reduction_cm": round(max(0.0, base_avg_depth - mit_avg_depth), 1),
     }

@@ -44,15 +44,14 @@ Open `http://localhost:5173/`.
 
 ## Hackathon presentation
 
-Open [Hackathon demo](http://localhost:5173/?demo) or use the dashboard button. The animation takes about 43 seconds at 1x, plus time for discussion.
+Open [Hackathon demo](http://localhost:5173/?demo) or use the dashboard button. The opening comparison shows minute 50 of a three-hour simulated storm, with 90 mm/hr of rain. Four pumps have run since minute zero on the right map. The left map has no pumps.
 
-1. Press **Start storm**. Rain builds to 90 mm/hr. Each step represents five minutes. Watch streets light up as they cross the demo threshold of 10 cm. Select any street to follow its depth and incoming overflow.
-2. At the automatic 90-minute pause, 20 of 24 streets have flooded. Invite a judge to pick one to four streets on either map or in the ranked list. The right map previews the plan. The first site receives the highest-capacity pump. Tap a site again to remove it, or use **Auto-pick deepest** to fill all four slots.
-3. Click **Deploy** to resume. Compare the two maps side by side. They share rainfall, time, zoom and position. The left map always shows the storm without pumps. Select a street after deployment to compare its depth on both maps.
-4. At 180 minutes, use **Edit plan** to return to the original deployment time. Change the sites and deploy again. For a reference run, auto-picking at 90 minutes produces a final mean depth of 4.3 cm and 1 flooded street, compared with 25.5 cm and 24 streets without pumps. Manual choices can produce different outcomes.
-5. Reset to try an earlier deployment, or press **Continue** at the pause to skip deployment. Scrub the timeline to revisit a moment.
+1. Point out the flooded street counts. At the opening, 13 of 36 streets have reached 10 cm on the left, compared with 1 on the right. Click a street to compare its water depths.
+2. Press **Play storm** to continue. Both maps share rainfall, time, zoom and position. Drag the timeline back to minute zero to see the dry start. **Reset** restores the opening comparison and default pump sites.
+3. Press **Change pump sites**. Use **Clear all**, then select up to four streets on the maps or search for a location such as Sanpada. The first selected street receives the highest-capacity pump. Tap a site again to remove it. **Auto-pick** selects the deepest streets in the current no-pump frame.
+4. Leave **Start pumps** set to **From the start** for an immediate comparison. Try 90 minutes to illustrate delayed intervention. The maps match up to the deployment time and diverge as water is removed in subsequent five-minute steps. Press **Apply plan** and resume playback, or **Cancel** to restore the prior plan.
 
-The browser uses bundled Vashi seed streets. Map tiles need internet access, but street geometry, controls and calculations work without the weather API or database. No reports, alerts or fleet assignments are written. The illustrative model uses equal 350 m² pooling areas, elevation-based catchment factors and simplified overflow at shared junctions. Each pump removes water from its own site and adjacent segments. Results are uncalibrated and unsuitable for operational planning.
+The demo bundles the original 24 Vashi segments plus 12 illustrative links around Sanpada, Turbhe and nearby sectors. Map tiles need internet access. The street network and calculations work without the weather API or database. The demo does not write reports, alerts or dispatches. The model uses equal 350 m² pooling areas, elevation-based catchment factors and simplified overflow at shared junctions. Each pump drains its own site and adjacent segments. The results are uncalibrated and unsuitable for operational planning.
 
 Run `node --test src/demo/storm.test.js` from `frontend` to verify the simulation. Run `python export_demo.py` from `backend` to refresh the bundled street graph after seed changes.
 

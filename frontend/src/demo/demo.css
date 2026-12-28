@@ -380,22 +380,34 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .threshold-flash {
-    animation: threshold-flash 1.1s ease-out both;
-  }
-  @keyframes threshold-flash {
-    from {
-      stroke-width: 12;
-      stroke-opacity: 0.95;
-    }
-    to {
-      stroke-width: 28;
-      stroke-opacity: 0.1;
-    }
-  }
+.flood-water {
+  position: absolute;
+  z-index: 390;
+  pointer-events: none;
 }
-
+.demo .depth-key .water-swatch {
+  background: linear-gradient(90deg, #45dcf7, #1266d4);
+  height: 10px;
+  width: 24px;
+}
+.demo .depth-key .intake-swatch {
+  border: 2px solid #69ffcf;
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+}
+.demo .drain-demo {
+  border: 1px solid #34576a;
+  border-radius: 9px;
+  padding: 10px;
+  color: #9eeaff;
+  justify-content: center;
+  width: 100%;
+  margin-top: 9px;
+}
+.demo .drain-demo:hover {
+  background: #20374a;
+}
 .impact-summary {
   color: var(--soft);
   font-size: 13px;

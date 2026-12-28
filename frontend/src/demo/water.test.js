@@ -35,8 +35,8 @@ test("water arrives at the shared end and does not jump to an isolated street", 
   const frames = simulate(network);
   const first = frames.findIndex((f) => f.inflow[1] > 0);
   const cells = waterProfiles(network, frames)[first];
-  assert.ok(cells[1].slice(0, 9).some(n => n > 0));
-  assert.ok(cells[1].slice(9).every(n => n === 0));
+  assert.ok(cells[1].slice(0, 9).some((n) => n > 0));
+  assert.ok(cells[1].slice(9).every((n) => n === 0));
   assert.ok(cells[2].every((n) => n === 0));
 });
 

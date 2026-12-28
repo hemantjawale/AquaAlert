@@ -26,6 +26,7 @@ import {
   END,
   FLOOD_CM,
 } from "./storm";
+import WaterLayer from "./WaterLayer";
 import "./demo.css";
 
 const baseline = simulate(roads);
@@ -73,9 +74,17 @@ function FitWard({ sync }) {
   return null;
 }
 
-function StormMap({ frames, tick, selected, select, sync, preview = [] }) {
+function StormMap({
+  frames,
+  tick,
+  clock,
+  playing,
+  selected,
+  select,
+  sync,
+  preview = [],
+}) {
   const frame = frames[tick];
-  const previous = frames[Math.max(0, tick - 1)];
   const markers = preview.length
     ? preview.map((site) => ({ site }))
     : frame.pumps;
@@ -86,31 +95,16 @@ function StormMap({ frames, tick, selected, select, sync, preview = [] }) {
         attribution="&copy; OpenStreetMap contributors"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      {roads.map((road, i) => {
-        const d = frame.depth[i];
-        if (d >= FLOOD_CM === previous.depth[i] >= FLOOD_CM) return null;
-        return (
-          <Polyline
-            key={frame.tick + road.id}
-            positions={road.coordinates}
-            interactive={false}
-            pathOptions={{
-              className: "threshold-flash",
-              color: d >= FLOOD_CM ? "#ffaf65" : "#43dfbc",
-              weight: 19,
-              opacity: 0.45,
-            }}
-          />
-        );
-      })}
+      <WaterLayer {...{ frames, tick, clock, playing }} />
       {roads.map((s, i) => (
         <Polyline
           key={s.id}
           positions={s.coordinates}
           pathOptions={{
-            color: color(frame.depth[i]),
-            weight: selected === i ? 13 : 5 + Math.min(5, frame.depth[i] / 4),
-            opacity: selected === null || selected === i ? 1 : 0.52,
+            color: selected === i ? "#fff6a3" : "#b9d4e2",
+            weight: 13,
+            opacity: selected === i ? 0.6 : 0.12,
+            dashArray: selected === i ? "5 5" : null,
           }}
           eventHandlers={{ click: () => select(i) }}
         >
@@ -199,7 +193,12 @@ function DepthChart({ frames, tick, deployed }) {
 }
 
 export default function Demo() {
-  const [tick, seek] = useState(OPENING);
+  const [tick, setTick] = useState(OPENING);
+  const clock = useRef(OPENING);
+  function seek(t) {
+    clock.current = t;
+    setTick(t);
+  }
   const [playing, play] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [deployed, deploy] = useState(0);
@@ -222,12 +221,29 @@ export default function Demo() {
   const finished = tick === END;
   useEffect(() => {
     if (!playing) return;
-    const timer = setTimeout(() => {
-      seek(tick + 1);
-      if (tick + 1 === END) play(false);
-    }, 1200 / speed);
-    return () => clearTimeout(timer);
-  }, [tick, speed, playing]);
+    let id,
+      previous = performance.now();
+    function advance(now) {
+      const elapsed = Math.min(150, Math.max(0, now - previous));
+      previous = now;
+      const prior = Math.floor(clock.current);
+      clock.current = Math.min(END, clock.current + (elapsed * speed) / 1200);
+      if (Math.floor(clock.current) !== prior)
+        setTick(Math.floor(clock.current));
+      if (clock.current >= END) play(false);
+      else id = requestAnimationFrame(advance);
+    }
+    id = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(id);
+  }, [speed, playing]);
+  function showDrainage() {
+    clearFocus();
+    setSaved(null);
+    setSites(preset);
+    deploy(18);
+    seek(15);
+    play(true);
+  }
   function clearFocus() {
     select(null);
     search("");
@@ -353,6 +369,8 @@ export default function Demo() {
                   </div>
                   <StormMap
                     frames={series}
+                    playing={playing}
+                    clock={clock}
                     tick={tick}
                     sync={sync}
                     selected={selected}
@@ -364,12 +382,15 @@ export default function Demo() {
             })}
           </div>
           <div className="depth-key">
-            {levels.map(([min, c, label]) => (
-              <span key={min}>
-                <i style={{ background: c }} />
-                {label}
-              </span>
-            ))}
+            <span>
+              <i className="water-swatch" />
+              Pooled water
+            </span>
+            <span>Wider &amp; darker = deeper</span>
+            <span>
+              <i className="intake-swatch" />
+              Pump intake
+            </span>
           </div>
         </section>
         <aside ref={panel}>
@@ -448,6 +469,9 @@ export default function Demo() {
               <button className="deploy" onClick={editPlan}>
                 <Droplets size={17} />
                 Change pump sites
+              </button>
+              <button className="drain-demo" onClick={showDrainage}>
+                Watch pumps drain the streets
               </button>
               <h3>
                 {sites.length} {sites.length === 1 ? "pump" : "pumps"}{" "}

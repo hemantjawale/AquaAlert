@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   ArrowLeft,
   MapPin,
-  Maximize2,
-  Minimize2,
+  PanelLeft,
   Play,
   Pause,
   RotateCcw,
@@ -223,7 +222,7 @@ export default function Demo() {
   }
   const [end, setEnd] = useState(END);
   const [drainStart, setDrainStart] = useState(null);
-  const [expanded, expand] = useState(false);
+  const [expanded, expand] = useState(true);
   const [playing, play] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [deployed, deploy] = useState(0);
@@ -353,7 +352,6 @@ export default function Demo() {
   }
   function choose(i) {
     if (!editing) {
-      expand(false);
       select(selected === i ? null : i);
       panel.current.scrollTop = 0;
       return;
@@ -367,7 +365,6 @@ export default function Demo() {
     }
   }
   function editPlan() {
-    expand(false);
     play(false);
     clearFocus();
     setSaved({ sites, deployed });
@@ -411,6 +408,85 @@ export default function Demo() {
       : tick === deployed
         ? "Pumps just started. Play to see water levels change."
         : "Same rain on both maps. Pumps run only on the right.";
+  const planControls = (
+    <>
+      {" "}
+      <label className="start-when">
+        Start pumps
+        <select value={deployed} onChange={(e) => deploy(+e.target.value)}>
+          {[...new Set([0, 9, 18, deployed, Math.min(tick, end - 1)])]
+            .sort((a, b) => a - b)
+            .map((n) => (
+              <option key={n} value={n}>
+                {n === 0 ? "From the start" : "At " + n * 5 + " min"}
+              </option>
+            ))}
+        </select>
+      </label>
+      <div className="plan-head">
+        <b>
+          {sites.length} / {pumpRates.length} assigned
+        </b>
+        <button
+          onClick={() => {
+            setSites(deepestSites(base.depth));
+            setLimit(false);
+          }}
+          disabled={!tick}
+        >
+          Auto-pick
+        </button>
+        <button
+          disabled={!sites.length}
+          onClick={() => {
+            setSites([]);
+            setLimit(false);
+          }}
+        >
+          Clear all
+        </button>
+      </div>
+    </>
+  );
+  const pumpActions = (
+    <>
+      {" "}
+      <button className="deploy" onClick={editPlan}>
+        <Droplets size={17} />
+        Change pump sites
+      </button>
+      <button
+        className="drain-demo"
+        disabled={(dry && rain === 0) || (draining && playing)}
+        onClick={() => {
+          if (draining && !finished) play(true);
+          else showDrainage();
+        }}
+      >
+        {dry && rain === 0
+          ? "No pooled water left"
+          : draining && playing
+            ? "Pumps running"
+            : draining
+              ? "Continue draining"
+              : expanded
+                ? "Watch drainage"
+                : "Watch pumps drain the streets"}
+      </button>
+    </>
+  );
+  const applyControls = (
+    <div className="apply-row">
+      <button
+        className="deploy"
+        disabled={!sites.length}
+        onClick={() => closePlan(false)}
+      >
+        Apply plan
+      </button>
+      <button onClick={() => closePlan(true)}>Cancel</button>
+    </div>
+  );
   return (
     <main className={expanded ? "demo expanded" : "demo"}>
       <header>
@@ -422,59 +498,86 @@ export default function Demo() {
         <span className="simulation-tag">Flood simulation</span>
         <button
           className="expand"
-          aria-label={expanded ? "Show pump controls" : "Expand maps"}
-          aria-pressed={expanded}
+          aria-label={expanded ? "Show details" : "Expand maps"}
+          aria-expanded={!expanded}
           onClick={() => expand(!expanded)}
         >
-          {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          {expanded ? "Show pump controls" : "Expand maps"}
+          <PanelLeft size={16} />
+          {expanded ? "Show details" : "Expand maps"}
         </button>
         <a href="./">
           <ArrowLeft size={17} /> Dashboard
         </a>
       </header>
       <div className="demo-grid">
-        <div className="demo-stats">
-          <label className="rain-label" htmlFor="rain-rate">
-            <CloudRain size={22} /> Rainfall{" "}
-            <strong>
-              {rain} <small>mm/hr</small>
-            </strong>
-          </label>
-          <input
-            type="range"
-            id="rain-rate"
-            aria-label="Rainfall intensity"
-            aria-valuetext={rain + " millimetres per hour"}
-            min="0"
-            max={MAX_RAIN}
-            step="1"
-            value={rain}
-            disabled={finished || editing}
-            onChange={(e) => setRain(Number(e.target.value))}
-          />
-          <div className="rain-buttons">
-            {[
-              [0, "Stop rain"],
-              [15, "15"],
-              [45, "45"],
-              [120, "120"],
-              [null, "Auto"],
-            ].map(([rate, label]) => (
-              <button
-                key={label}
-                disabled={finished || editing}
-                aria-pressed={override === rate}
-                title={
-                  rate === null ? "Resume the automatic storm" : rate + " mm/hr"
-                }
-                onClick={() => setRain(rate)}
-              >
-                {label}
-              </button>
-            ))}
+        {expanded && editing ? (
+          <div className="quick-plan">
+            <select
+              aria-label="Add or remove a pump site"
+              value=""
+              onChange={(e) => choose(Number(e.target.value))}
+            >
+              <option value="" disabled>
+                Choose a street
+              </option>
+              {roads.map((road, i) => (
+                <option key={road.id} value={i}>
+                  {sites.includes(i)
+                    ? "Remove P" + (sites.indexOf(i) + 1) + " · "
+                    : "+ "}
+                  {road.name}
+                </option>
+              ))}
+            </select>
+            {planControls}
+            {applyControls}
           </div>
-        </div>
+        ) : (
+          <div className="demo-stats">
+            <label className="rain-label" htmlFor="rain-rate">
+              <CloudRain size={22} /> Rainfall{" "}
+              <strong>
+                {rain} <small>mm/hr</small>
+              </strong>
+            </label>
+            <input
+              type="range"
+              id="rain-rate"
+              aria-label="Rainfall intensity"
+              aria-valuetext={rain + " millimetres per hour"}
+              min="0"
+              max={MAX_RAIN}
+              step="1"
+              value={rain}
+              disabled={finished || editing}
+              onChange={(e) => setRain(Number(e.target.value))}
+            />
+            <div className="rain-buttons">
+              {[
+                [0, "Stop rain"],
+                [15, "15"],
+                [45, "45"],
+                [120, "120"],
+                [null, "Auto"],
+              ].map(([rate, label]) => (
+                <button
+                  key={label}
+                  disabled={finished || editing}
+                  aria-pressed={override === rate}
+                  title={
+                    rate === null
+                      ? "Resume the automatic storm"
+                      : rate + " mm/hr"
+                  }
+                  onClick={() => setRain(rate)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {expanded && <div className="quick-actions">{pumpActions}</div>}
+          </div>
+        )}
         <section className="demo-map">
           <div className="paired">
             {[baseline, frames].map((series, index) => {
@@ -550,17 +653,51 @@ export default function Demo() {
               {actual.pumpedLitres.toLocaleString("en-IN")} L
             </div>
           </div>
-          <div className="depth-key">
-            <span>
-              <i className="water-swatch" />
-              Pooled water
-            </span>
-            <span>Wider &amp; darker = deeper</span>
-            <span>
-              <i className="intake-swatch" />
-              Pump intake
-            </span>
-          </div>
+          {expanded ? (
+            <div className="map-status" role="status">
+              {editing ? (
+                limit ? (
+                  "All pumps assigned. Remove a pump first."
+                ) : (
+                  "Paused · Click a street on either map to add or remove a pump."
+                )
+              ) : selected !== null ? (
+                <button onClick={() => select(null)}>
+                  {roads[selected].name} · Without{" "}
+                  {base.depth[selected].toFixed(1)} cm · With{" "}
+                  {actual.depth[selected].toFixed(1)} cm <X size={14} />
+                </button>
+              ) : finished ? (
+                "Replay or rewind to change rainfall."
+              ) : !active ? (
+                guidance
+              ) : (
+                <>
+                  <b>{difference} fewer flooded streets</b>
+                  <span>
+                    {(base.mean - actual.mean).toFixed(1)} cm lower average
+                    depth
+                  </span>
+                  <span>
+                    {actual.pumpedLitres.toLocaleString("en-IN")} L pumped in 5
+                    min
+                  </span>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="depth-key">
+              <span>
+                <i className="water-swatch" />
+                Pooled water
+              </span>
+              <span>Wider &amp; darker = deeper</span>
+              <span>
+                <i className="intake-swatch" />
+                Pump intake
+              </span>
+            </div>
+          )}
         </section>
         <aside ref={panel}>
           {selected !== null && !editing && (
@@ -600,68 +737,10 @@ export default function Demo() {
                 : guidance}
           </p>
           {editing ? (
-            <>
-              <label className="start-when">
-                Start pumps
-                <select
-                  value={deployed}
-                  onChange={(e) => deploy(+e.target.value)}
-                >
-                  {[...new Set([0, 9, 18, deployed, Math.min(tick, end - 1)])]
-                    .sort((a, b) => a - b)
-                    .map((n) => (
-                      <option key={n} value={n}>
-                        {n === 0 ? "From the start" : "At " + n * 5 + " min"}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <div className="plan-head">
-                <b>
-                  {sites.length} / {pumpRates.length} assigned
-                </b>
-                <button
-                  onClick={() => {
-                    setSites(deepestSites(base.depth));
-                    setLimit(false);
-                  }}
-                  disabled={!tick}
-                >
-                  Auto-pick
-                </button>
-                <button
-                  disabled={!sites.length}
-                  onClick={() => {
-                    setSites([]);
-                    setLimit(false);
-                  }}
-                >
-                  Clear all
-                </button>
-              </div>
-            </>
+            <>{planControls}</>
           ) : (
             <>
-              <button className="deploy" onClick={editPlan}>
-                <Droplets size={17} />
-                Change pump sites
-              </button>
-              <button
-                className="drain-demo"
-                disabled={(dry && rain === 0) || (draining && playing)}
-                onClick={() => {
-                  if (draining && !finished) play(true);
-                  else showDrainage();
-                }}
-              >
-                {dry && rain === 0
-                  ? "No pooled water left"
-                  : draining && playing
-                    ? "Pumps running"
-                    : draining
-                      ? "Continue draining"
-                      : "Watch pumps drain the streets"}
-              </button>
+              {pumpActions}
               {draining && (
                 <p className="drain-status" role="status">
                   Average depth with pumps
@@ -695,16 +774,7 @@ export default function Demo() {
             ))}
           </div>
           {editing ? (
-            <div className="apply-row">
-              <button
-                className="deploy"
-                disabled={!sites.length}
-                onClick={() => closePlan(false)}
-              >
-                Apply plan
-              </button>
-              <button onClick={() => closePlan(true)}>Cancel</button>
-            </div>
+            applyControls
           ) : (
             <>
               <h3>Mean water depth</h3>

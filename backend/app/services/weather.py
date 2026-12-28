@@ -22,7 +22,7 @@ def fetch_open_meteo_forecast(lat: float = VASHI_LAT, lon: float = VASHI_LON) ->
         "longitude": lon,
         "current": "rain,precipitation,temperature_2m",
         "hourly": "rain,precipitation_probability",
-        "forecast_days": 1,
+        "forecast_hours": 7,
         "timezone": "Asia/Kolkata",
     }
     try:
@@ -34,10 +34,12 @@ def fetch_open_meteo_forecast(lat: float = VASHI_LAT, lon: float = VASHI_LON) ->
         current_rain = float(data.get("current", {}).get("rain", 0.0) or 0.0)
         temp_c = float(data.get("current", {}).get("temperature_2m", 28.5) or 28.5)
         hourly = data.get("hourly", {})
-        times = hourly.get("time", [])[:6]
-        rains = [float(x or 0.0) for x in hourly.get("rain", [])[:6]]
-        probs = [int(x or 0) for x in hourly.get("precipitation_probability", [])[:6]]
+        times = hourly.get("time", [])[1:7]
+        rains = [float(x or 0.0) for x in hourly.get("rain", [])[1:7]]
+        probs = [int(x or 0) for x in hourly.get("precipitation_probability", [])[1:7]]
 
+        if not len(times) == len(rains) == len(probs) == 6:
+            raise ValueError("Incomplete forecast")
         peak_next_6h = max(rains) if rains else current_rain
         return {
             "source": "open-meteo-live",
@@ -67,6 +69,8 @@ def fetch_open_meteo_forecast(lat: float = VASHI_LAT, lon: float = VASHI_LON) ->
                 {"time": "+2h", "rain_mm_hr": 22.0, "probability_pct": 80},
                 {"time": "+3h", "rain_mm_hr": 24.0, "probability_pct": 85},
                 {"time": "+4h", "rain_mm_hr": 16.0, "probability_pct": 65},
+                {"time": "+5h", "rain_mm_hr": 12.0, "probability_pct": 55},
+                {"time": "+6h", "rain_mm_hr": 8.0, "probability_pct": 45},
             ],
             "fallback_reason": str(exc),
             "fetched_at": datetime.now(timezone.utc).isoformat(),

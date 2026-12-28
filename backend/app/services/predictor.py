@@ -378,7 +378,7 @@ def compare_interventions(
         streets, sensors, reports, rainfall_mm_hr, high_tide, pump_failure, blocked_drains, False
     )
     mitigated = score_network(
-        streets, sensors, reports, rainfall_mm_hr, high_tide, False, False, True
+        streets, sensors, reports, rainfall_mm_hr, high_tide, pump_failure, blocked_drains, True
     )
     base_high_sev = baseline["summary"]["High"] + baseline["summary"]["Severe"]
     mit_high_sev = mitigated["summary"]["High"] + mitigated["summary"]["Severe"]
@@ -389,6 +389,15 @@ def compare_interventions(
         sum(s["predicted_depth_cm"] for s in mitigated["streets"]) / max(1, len(mitigated["streets"])), 1
     )
     return {
+        "street_impacts": {
+            before["id"]: {
+                "baseline_depth_cm": before["predicted_depth_cm"],
+                "mitigated_depth_cm": after["predicted_depth_cm"],
+                "baseline_score": before["risk_score"],
+                "mitigated_score": after["risk_score"],
+            }
+            for before, after in zip(baseline["streets"], mitigated["streets"])
+        },
         "baseline_high_severe_streets": base_high_sev,
         "mitigated_high_severe_streets": mit_high_sev,
         "streets_protected": max(0, base_high_sev - mit_high_sev),

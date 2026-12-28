@@ -274,6 +274,9 @@ async def submit_report(
     reporter_name: str = Form("Citizen Reporter"),
     rainfall_mm_hr: float = Form(18.0),
     high_tide: bool = Form(False),
+    pump_failure: bool = Form(False),
+    blocked_drains: bool = Form(False),
+    preventive_intervention: bool = Form(False),
     lat: float | None = Form(None),
     lon: float | None = Form(None),
     photo: UploadFile | None = File(None),
@@ -299,7 +302,9 @@ async def submit_report(
         content = await photo.read()
         (UPLOAD_DIR / photo_name).write_bytes(content)
 
-    scored = _score_current(db, rainfall_mm_hr=rainfall_mm_hr, high_tide=high_tide)
+    scored = _score_current(
+        db, rainfall_mm_hr, high_tide, pump_failure, blocked_drains, preventive_intervention
+    )
     existing = db.query(CitizenReport).all()
 
     status, confidence, reason = verify_citizen_report(
@@ -412,9 +417,14 @@ def get_route(
     destination: str = Query(...),
     rainfall_mm_hr: float = Query(18.0, ge=0.0, le=200.0),
     high_tide: bool = Query(False),
+    pump_failure: bool = Query(False),
+    blocked_drains: bool = Query(False),
+    preventive_intervention: bool = Query(False),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    scored = _score_current(db, rainfall_mm_hr=rainfall_mm_hr, high_tide=high_tide)
+    scored = _score_current(
+        db, rainfall_mm_hr, high_tide, pump_failure, blocked_drains, preventive_intervention
+    )
     try:
         return compute_routes(origin=origin, destination=destination, scored_streets=scored["streets"])
     except ValueError as exc:
@@ -425,9 +435,14 @@ def get_route(
 def get_authority_recommendations(
     rainfall_mm_hr: float = Query(18.0, ge=0.0, le=200.0),
     high_tide: bool = Query(False),
+    pump_failure: bool = Query(False),
+    blocked_drains: bool = Query(False),
+    preventive_intervention: bool = Query(False),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    scored = _score_current(db, rainfall_mm_hr=rainfall_mm_hr, high_tide=high_tide)
+    scored = _score_current(
+        db, rainfall_mm_hr, high_tide, pump_failure, blocked_drains, preventive_intervention
+    )
     units = db.query(DispatchUnit).all()
     return build_authority_recommendations(scored_streets=scored["streets"], units=units)
 

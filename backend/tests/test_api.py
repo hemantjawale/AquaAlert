@@ -144,3 +144,20 @@ def test_digital_twin_pump_failure_and_uncertainty():
         ).json()
         assert comp["streets_protected"] >= 1
         assert comp["depth_reduction_cm"] > 0.0
+
+
+def test_interventions_and_response_match_active_network():
+    params = dict(rainfall_mm_hr=26, high_tide=True, blocked_drains=True, pump_failure=True)
+    with TestClient(app) as client:
+        impacts = client.get("/api/simulate/compare", params=params).json()["street_impacts"]
+        for enabled, key in [(False, "baseline"), (True, "mitigated")]:
+            scenario = dict(params, preventive_intervention=enabled)
+            network = client.get("/api/network", params=scenario).json()
+            response = client.get("/api/authority/recommendations", params=scenario).json()
+            assert response["at_risk_count"] == sum(
+                s["risk_score"] >= 55 for s in network["streets"]
+            )
+            for street in network["streets"]:
+                impact = impacts[street["id"]]
+                assert impact[f"{key}_score"] == street["risk_score"]
+                assert impact[f"{key}_depth_cm"] == street["predicted_depth_cm"]

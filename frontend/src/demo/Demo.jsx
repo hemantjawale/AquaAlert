@@ -202,6 +202,7 @@ export default function Demo() {
   const [speed, setSpeed] = useState(1);
   const [deployed, deploy] = useState(null);
   const [sites, setSites] = useState([]);
+  const panel = useRef(null);
   const sync = useRef({ maps: new Set(), moving: false });
   const [limit, setLimit] = useState(false);
   const [selected, select] = useState(null);
@@ -225,6 +226,7 @@ export default function Demo() {
     return () => clearTimeout(timer);
   }, [tick, speed, playing, deployed]);
   function restart(run = false) {
+    panel.current.scrollTop = 0;
     seek(0);
     play(run);
     deploy(null);
@@ -242,9 +244,13 @@ export default function Demo() {
     setLimit(false);
     if (sites.includes(i)) setSites(sites.filter((site) => site !== i));
     else if (sites.length < pumpRates.length) setSites([...sites, i]);
-    else setLimit(true);
+    else {
+      setLimit(true);
+      panel.current.scrollTop = 0;
+    }
   }
   function revise() {
+    panel.current.scrollTop = 0;
     play(false);
     seek(deployed ?? DECISION);
     deploy(null);
@@ -341,7 +347,7 @@ export default function Demo() {
             ))}
           </div>
         </section>
-        <aside>
+        <aside ref={panel}>
           <h2>
             {title}
             <small>+{tick * 5} min</small>
@@ -406,18 +412,21 @@ export default function Demo() {
               className="deploy"
               disabled={!tick || !sites.length}
               onClick={() => {
+                panel.current.scrollTop = 0;
                 deploy(tick);
                 setLimit(false);
                 play(true);
               }}
             >
               <Droplets size={18} />
-              {sites.length
-                ? "Deploy " +
-                  sites.length +
-                  " pump" +
-                  (sites.length === 1 ? "" : "s")
-                : "Choose pump sites"}
+              {!tick && sites.length
+                ? "Start storm to deploy"
+                : sites.length
+                  ? "Deploy " +
+                    sites.length +
+                    " pump" +
+                    (sites.length === 1 ? "" : "s")
+                  : "Choose pump sites"}
             </button>
           ) : (
             <button className="deploy" onClick={revise}>

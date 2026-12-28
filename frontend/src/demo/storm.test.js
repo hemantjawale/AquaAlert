@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { changeRain, manualRate, rainAt, startDrainage } from "./storm.js";
+import {
+  changePumps,
+  togglePump,
+  changeRain,
+  manualRate,
+  rainAt,
+  startDrainage,
+} from "./storm.js";
 import { readFileSync } from "node:fs";
 import { defaultSites, OPENING, simulate, DECISION, END } from "./storm.js";
 
@@ -189,4 +196,38 @@ test("starting pumps preserves the automatic storm and future intensity changes"
   assert.equal(run[11].rain, rainAt(11));
   assert.equal(run[15].rain, 67.5);
   assert.equal(run[16].rain, 45);
+});
+
+test("live pumping preserves history and only drains during assigned time in rain", () => {
+  const rain = changeRain([], 0, 120);
+  const before = simulate(streets, null, null, rain);
+  const added = changePumps([], 12.25, [0]);
+  const stopped = changePumps(added, 12.75, []);
+  const after = simulate(streets, null, null, rain, END, stopped);
+  assert.deepEqual(after.slice(0, 13), before.slice(0, 13));
+  assert.equal(after[13].pumpedLitres, 30000);
+  assert.ok(after[13].depth[0] < before[13].depth[0]);
+  assert.equal(after[14].pumpedLitres, 0);
+  assert.ok(after[14].mean < before[14].mean);
+  assert.deepEqual(
+    after.map((f) => f.rain),
+    before.map((f) => f.rain),
+  );
+});
+
+test("live moves reuse free units, preserve other rates and branch on rewind", () => {
+  const full = [0, 1, 2, 3];
+  assert.equal(togglePump(full, 4), full);
+  const free = togglePump(full, 0);
+  const first = changePumps([], 10, free);
+  const moved = changePumps(first, 12, togglePump(free, 4));
+  const run = simulate(streets, 0, full, [], END, moved);
+  assert.deepEqual(run[10].pumps, run[9].pumps.slice(1));
+  assert.deepEqual(run[12].pumps[0], { site: 4, rate: 12000 });
+  const branch = changePumps(moved, 11, []);
+  assert.deepEqual(
+    branch.map((e) => e.time),
+    [10, 11],
+  );
+  assert.deepEqual(simulate(streets, 18, full, [], END, branch)[18].pumps, []);
 });

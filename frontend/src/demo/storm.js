@@ -63,6 +63,31 @@ export function deepestSites(depth) {
     .slice(0, pumpRates.length);
 }
 
+// A vacant slot keeps the other pumps' IDs and capacities stable.
+export function togglePump(slots, site) {
+  const next = [...slots];
+  const assigned = next.indexOf(site);
+  if (assigned >= 0) next[assigned] = null;
+  else {
+    const free = next.indexOf(null);
+    if (free >= 0) next[free] = site;
+    else if (next.length < pumpRates.length) next.push(site);
+    else return slots;
+  }
+  return next;
+}
+
+export function changePumps(track, time, slots) {
+  // Editing after a rewind branches from the displayed plan.
+  return [...track.filter((event) => event.time < time), { time, slots }];
+}
+
+function units(slots) {
+  return slots.flatMap((site, k) =>
+    site === null ? [] : [{ site, rate: pumpRates[k] }],
+  );
+}
+
 // Manual sites are ordered by pump number, independent of the current risk ranking.
 export function simulate(
   roads,
@@ -70,6 +95,7 @@ export function simulate(
   sites = null,
   rainTrack = [],
   end = END,
+  pumpTrack = [],
 ) {
   if (
     sites !== null &&
@@ -89,6 +115,7 @@ export function simulate(
   const catchments = roads.map((r) => Math.max(1, 4.8 - r.elevation * 0.45));
   let depth = roads.map(() => 0);
   let pumps = [];
+  let eventIndex = 0;
   const frames = [];
   for (let tick = 0; tick <= end; tick++) {
     const rain = stepRain(rainTrack, tick);
@@ -121,23 +148,38 @@ export function simulate(
       })
       .map((d, i) => d + inflow[i]);
 
-    // Deployment takes effect only after the decision frame.
-    for (const { site, rate } of pumps) {
-      const group = [site, ...neighbors[site]];
-      const total = group.reduce((sum, j) => sum + depth[j], 0);
-      if (!total) continue;
-      const fraction = Math.min(1, (rate * 5) / (10 * basinArea * total));
-      group.forEach((j) => {
-        const amount = depth[j] * fraction;
-        if (amount > 0) withdrawals.push({ from: j, site, amount });
-        depth[j] *= 1 - fraction;
-      });
+    // Split pump runtime at live edits, including multiple clicks in one tick.
+    function drain(duration) {
+      if (!duration) return;
+      for (const { site, rate } of pumps) {
+        const group = [site, ...neighbors[site]];
+        const total = group.reduce((sum, j) => sum + depth[j], 0);
+        if (!total) continue;
+        const fraction = Math.min(
+          1,
+          (rate * 5 * duration) / (10 * basinArea * total),
+        );
+        group.forEach((j) => {
+          const amount = depth[j] * fraction;
+          if (amount > 0) withdrawals.push({ from: j, site, amount });
+          depth[j] *= 1 - fraction;
+        });
+      }
     }
-    if (tick === deployAt) {
-      pumps = (sites ?? deepestSites(depth)).map((site, k) => ({
-        site,
-        rate: pumpRates[k],
-      }));
+    let cursor = tick - 1;
+    while (
+      eventIndex < pumpTrack.length &&
+      pumpTrack[eventIndex].time <= tick
+    ) {
+      const event = pumpTrack[eventIndex++];
+      drain(event.time - cursor);
+      pumps = units(event.slots);
+      cursor = event.time;
+    }
+    drain(tick - cursor);
+    // A live override supersedes any pending scheduled deployment.
+    if (!eventIndex && tick === deployAt) {
+      pumps = units(sites ?? deepestSites(depth));
     }
     frames.push({
       tick,

@@ -305,6 +305,7 @@ nav button[aria-pressed="true"] {
   position: relative;
 }
 .map-head {
+  flex-wrap: wrap;
   padding: 14px 18px;
   gap: 16px;
 }
@@ -733,9 +734,10 @@ aside p {
     min-height: 310px;
   }
   .map-head h2 {
-    font-size: 15px;
+    font-size: clamp(13px, 3.3vw, 15px);
   }
   .map-head label {
+    gap: 3px;
     font-size: 11px;
   }
   .map-legend {
@@ -749,5 +751,14 @@ aside p {
   }
   .full-map .map-card {
     height: calc(100dvh - 150px);
+  }
+}
+@media (max-width: 380px) {
+  .map-head {
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  .map-head .fit-map {
+    padding: 4px;
   }
 }

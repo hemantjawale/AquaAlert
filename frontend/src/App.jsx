@@ -95,6 +95,7 @@ export default function App() {
   const [query, search] = useState("");
   const [severity, filter] = useState("All");
   const [gauges, showGauges] = useState(true);
+  const [showRanks, setShowRanks] = useState(true);
   const [history, showHistory] = useState(false);
   const panel = useRef(null);
   const [fullMap, setFullMap] = useState(false);
@@ -350,6 +351,16 @@ export default function App() {
             <div className="map-head">
               <h2>Street risk map</h2>
               <Layers size={15} />
+              {tab === "streets" && !street && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showRanks}
+                    onChange={(event) => setShowRanks(event.target.checked)}
+                  />
+                  Ranks
+                </label>
+              )}
               <label>
                 <input
                   type="checkbox"
@@ -376,7 +387,7 @@ export default function App() {
             </div>
             <FloodMap
               highlighted={hovered}
-              pins={tab === "streets" && !street ? ranked.slice(0, 4) : []}
+              pins={showRanks && tab === "streets" && !street ? ranked.slice(0, 4) : []}
               expanded={fullMap}
               streets={streets}
               sensors={sensors}

@@ -59,7 +59,7 @@ Open [Hackathon demo](http://localhost:5173/?demo) or use the dashboard button. 
 
 Playback compresses three simulated hours into 36 five-minute steps. Each step lasts 1.2 seconds at 1×. The slider changes the simulated rainfall rate, independently of the playback speed. At minute 180, replay or rewind before adjusting rain again. Apply or cancel any pump edits first.
 
-**Watch pumps drain the streets** replays the current sites from minute 75 with pump activation at minute 90. Compare the widening pools on the left with the receding water on the right. White currents show junction overflow. Green currents and contracting rings indicate pump intake. The readouts show the largest street transfer on the left and litres removed on the right during the last completed five-minute interval.
+**Watch pumps drain the streets** stops rainfall on both maps at the current time. Your selected pumps start immediately if they were scheduled for later. The left map drains naturally. The right map also removes water through pumps and shows the change in average depth. The timeline extends when needed to allow at least 90 minutes of drainage. White currents show junction overflow. Green currents and contracting rings indicate pump intake. The readouts show the largest street transfer on the left and litres removed on the right during the last completed five-minute interval.
 
 Each street has 25 simulated sections. Water collects in illustrative low spots, enters at shared junctions and recedes toward pump intakes. The sections preserve the street model’s total water volume at each step. Animated widths are exaggerated for visibility and do not represent surveyed flood boundaries.
 

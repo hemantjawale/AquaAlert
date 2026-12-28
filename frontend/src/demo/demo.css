@@ -613,3 +613,17 @@
     height: max(56dvh, 420px);
   }
 }
+
+.demo .drain-demo:disabled {
+  cursor: default;
+  color: var(--soft);
+  background: #142735;
+}
+.demo .drain-status {
+  padding-top: 8px;
+  font-size: 13px;
+}
+.demo .drain-status strong {
+  color: var(--mint);
+  font-size: 18px;
+}

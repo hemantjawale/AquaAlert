@@ -26,7 +26,7 @@ import {
   deepestSites,
   pumpRates,
   defaultSites,
-  DECISION,
+  startDrainage,
   OPENING,
   END,
   FLOOD_CM,
@@ -151,6 +151,8 @@ function StormMap({
 }
 
 function DepthChart({ frames, tick, deployed, baseline }) {
+  const span = baseline.length - 1;
+  const x = (t) => (360 * t) / span;
   const maxDepth = Math.max(
     30,
     ...baseline.slice(0, tick + 1).map((f) => Math.ceil(f.mean / 10) * 10),
@@ -159,14 +161,14 @@ function DepthChart({ frames, tick, deployed, baseline }) {
   const line = (series) =>
     series
       .slice(0, tick + 1)
-      .map((f, i) => [i * 10, ordinate(f.mean)])
+      .map((f, i) => [x(i), ordinate(f.mean)])
       .join(" ");
   return (
     <svg
       className="depth-chart"
       viewBox="0 0 360 100"
       role="img"
-      aria-label={`Average depth over three hours, from zero to ${maxDepth} centimetres`}
+      aria-label={`Average depth over ${span * 5} minutes, from zero to ${maxDepth} centimetres`}
     >
       {[4, 34, 64, 94].map((y) => (
         <path key={y} d={"M0 " + y + "h360"} stroke="#2b4054" />
@@ -180,7 +182,7 @@ function DepthChart({ frames, tick, deployed, baseline }) {
       {deployed !== null && tick >= deployed && (
         <>
           <path
-            d={"M" + deployed * 10 + " 0v94"}
+            d={"M" + x(deployed) + " 0v94"}
             stroke="#a6b7cb"
             strokeDasharray="3 4"
           />
@@ -193,7 +195,7 @@ function DepthChart({ frames, tick, deployed, baseline }) {
         </>
       )}
       <circle
-        cx={tick * 10}
+        cx={x(tick)}
         cy={ordinate(frames[tick].mean)}
         r="4"
         fill="white"
@@ -210,6 +212,8 @@ export default function Demo() {
     clock.current.sky = t * 1.2;
     setTick(t);
   }
+  const [end, setEnd] = useState(END);
+  const [drainStart, setDrainStart] = useState(null);
   const [playing, play] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [deployed, deploy] = useState(0);
@@ -241,27 +245,37 @@ export default function Demo() {
     setInstantRate(undefined);
   }
   function setRain(rate) {
-    if (clock.current.position >= END) return;
-    pending.current = changeRain(pending.current, clock.current.position, rate);
+    if (clock.current.position >= end) return;
+    pending.current = changeRain(
+      pending.current,
+      clock.current.position,
+      rate,
+      end,
+    );
+    setDrainStart(null);
     setInstantRate(rate);
     if (rainTimer.current === null)
       rainTimer.current = setTimeout(commitRain, 80);
     if (!editing) play(true);
   }
   const baseline = useMemo(
-    () => simulate(roads, null, null, rainTrack),
-    [rainTrack],
+    () => simulate(roads, null, null, rainTrack, end),
+    [rainTrack, end],
   );
   const frames = useMemo(
     () =>
-      sites.length ? simulate(roads, deployed, sites, rainTrack) : baseline,
-    [deployed, sites, rainTrack, baseline],
+      sites.length
+        ? simulate(roads, deployed, sites, rainTrack, end)
+        : baseline,
+    [deployed, sites, rainTrack, baseline, end],
   );
   const actual = frames[tick],
     base = baseline[tick];
   const active = actual.pumps.length > 0;
   const frame = actual;
-  const finished = tick === END;
+  const finished = tick === end;
+  const draining = drainStart !== null && tick >= drainStart;
+  const dry = actual.depth.every((d) => d < 0.05);
   useEffect(() => {
     if (!playing) return;
     let id,
@@ -273,22 +287,31 @@ export default function Demo() {
       clock.current.sky += elapsed / 1000;
       const prior = Math.floor(clock.current.position);
       clock.current.position = Math.min(
-        END,
+        end,
         clock.current.position + (elapsed * speed) / 1200,
       );
       if (Math.floor(clock.current.position) !== prior)
         setTick(Math.floor(clock.current.position));
-      if (clock.current.position >= END) play(false);
+      if (clock.current.position >= end) play(false);
       else id = requestAnimationFrame(advance);
     }
     id = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(id);
-  }, [speed, playing]);
+  }, [speed, playing, end]);
   function showDrainage() {
     clearFocus();
     setSaved(null);
-    deploy(DECISION);
-    seek(DECISION - 3);
+    const plan = startDrainage(
+      pending.current,
+      clock.current.position,
+      deployed,
+      end,
+    );
+    pending.current = plan.track;
+    commitRain();
+    setDrainStart(plan.start);
+    setEnd(plan.end);
+    deploy(plan.deployed);
     play(true);
   }
   function clearFocus() {
@@ -299,6 +322,8 @@ export default function Demo() {
   }
   function restart() {
     clearFocus();
+    setDrainStart(null);
+    setEnd(END);
     pending.current = [];
     commitRain();
     seek(OPENING);
@@ -344,6 +369,7 @@ export default function Demo() {
       setSites(saved.sites);
       deploy(saved.deployed);
     }
+    if (!cancel) setDrainStart(null);
     setSaved(null);
     clearFocus();
   }
@@ -526,7 +552,9 @@ export default function Demo() {
               ? limit
                 ? "All four pumps are assigned. Remove one or clear the list first."
                 : "Tap a street to add or remove a pump. The right map updates instantly."
-              : guidance}
+              : draining
+                ? "Rain stopped on both maps. The right map also uses your selected pumps."
+                : guidance}
           </p>
           {editing ? (
             <>
@@ -536,7 +564,7 @@ export default function Demo() {
                   value={deployed}
                   onChange={(e) => deploy(+e.target.value)}
                 >
-                  {[...new Set([0, 9, 18, deployed, Math.min(tick, END - 1)])]
+                  {[...new Set([0, 9, 18, deployed, Math.min(tick, end - 1)])]
                     .sort((a, b) => a - b)
                     .map((n) => (
                       <option key={n} value={n}>
@@ -575,9 +603,32 @@ export default function Demo() {
                 <Droplets size={17} />
                 Change pump sites
               </button>
-              <button className="drain-demo" onClick={showDrainage}>
-                Watch pumps drain the streets
+              <button
+                className="drain-demo"
+                disabled={dry || (draining && playing)}
+                onClick={() => {
+                  if (draining && !finished) play(true);
+                  else showDrainage();
+                }}
+              >
+                {dry
+                  ? "No pooled water left"
+                  : draining && playing
+                    ? "Draining streets…"
+                    : draining
+                      ? "Continue draining"
+                      : "Watch pumps drain the streets"}
               </button>
+              {draining && (
+                <p className="drain-status" role="status">
+                  Average depth with pumps
+                  <br />
+                  <strong>
+                    {frames[drainStart].mean.toFixed(1)} cm →{" "}
+                    {actual.mean.toFixed(1)} cm
+                  </strong>
+                </p>
+              )}
               <h3>
                 {sites.length} {sites.length === 1 ? "pump" : "pumps"}{" "}
                 {startLabel}
@@ -621,8 +672,8 @@ export default function Demo() {
               <DepthChart {...{ frames, tick, deployed, baseline }} />
               <div className="chart-axis">
                 <span>0 min</span>
-                <span>90 min</span>
-                <span>180 min</span>
+                <span>{end * 2.5} min</span>
+                <span>{end * 5} min</span>
               </div>
               {selected === null && (
                 <>
@@ -686,7 +737,7 @@ export default function Demo() {
           aria-label="Storm timeline"
           aria-valuetext={tick * 5 + " minutes"}
           min={0}
-          max={END}
+          max={end}
           value={tick}
           onChange={(e) => {
             play(false);

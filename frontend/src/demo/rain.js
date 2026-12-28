@@ -1,4 +1,4 @@
-import { MAX_RAIN } from "./storm";
+import { MAX_RAIN } from "./storm.js";
 
 // Repeatable particles keep the weather identical across the two map views.
 // The same impact can make a ripple on a flooded street and a splash on dry ground.

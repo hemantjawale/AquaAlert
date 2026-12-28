@@ -45,7 +45,7 @@ function FitWard() {
   return null;
 }
 
-function StormMap({ frame, selected, select }) {
+function StormMap({ frame, selected, select, crossings }) {
   return (
     <MapContainer bounds={bounds} zoomSnap={0.25} scrollWheelZoom={false}>
       <FitWard />
@@ -53,6 +53,19 @@ function StormMap({ frame, selected, select }) {
         attribution="&copy; OpenStreetMap contributors"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+      {crossings.map(({ road, d }) => (
+        <Polyline
+          key={frame.tick + road.id}
+          positions={road.coordinates}
+          interactive={false}
+          pathOptions={{
+            className: "threshold-flash",
+            color: d >= FLOOD_CM ? "#ffaf65" : "#43dfbc",
+            weight: 19,
+            opacity: 0.45,
+          }}
+        />
+      ))}
       {roads.map((s, i) => (
         <Polyline
           key={s.id}
@@ -77,6 +90,9 @@ function StormMap({ frame, selected, select }) {
             : line[Math.floor(line.length / 2)];
         return (
           <CircleMarker
+            eventHandlers={{
+              click: () => select(selected === site ? null : site),
+            }}
             key={site}
             center={mid}
             radius={10}
@@ -222,9 +238,11 @@ export default function Demo() {
             <span>
               {frame.flooded} / {roads.length} flooded
             </span>
-            <span>{frame.pumps.length} pumps</span>
+            <span>
+              {active && compare ? "No pumps" : frame.pumps.length + " pumps"}
+            </span>
           </div>
-          <StormMap {...{ frame, selected, select }} />
+          <StormMap {...{ frame, selected, select, crossings }} />
           <div className="depth-key">
             {levels.map(([min, c, label]) => (
               <span key={min}>
@@ -271,7 +289,7 @@ export default function Demo() {
                 deployed * 5 +
                 " min"}
           </button>
-          <h3>Mean water depth</h3>
+          <h3>Mean water depth {active && "· Select a map"}</h3>
           <div className="compare-depth">
             <button
               aria-pressed={!active || compare}
@@ -304,6 +322,14 @@ export default function Demo() {
           <p className="focus">
             {roads[focus].name} · {frame.depth[focus].toFixed(1)} cm
           </p>
+          {frame.pumps.map(
+            ({ site, rate }, index) =>
+              site === focus && (
+                <p key={site}>
+                  Pump P{index + 1} · {rate.toLocaleString("en-IN")} L/min
+                </p>
+              ),
+          )}
           <p>
             Incoming overflow this step · {frame.inflow[focus].toFixed(2)} cm
           </p>

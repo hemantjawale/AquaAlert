@@ -42,6 +42,19 @@ npm run dev
 ```
 Open `http://localhost:5173/`.
 
+## Hackathon presentation
+
+Open [Hackathon demo](http://localhost:5173/?demo) or use the dashboard button. The animation takes about 43 seconds at 1x, plus time for discussion.
+
+1. Press **Start storm**. Rain builds to 90 mm/hr. Each step represents five minutes. Watch streets light up as they cross the demo threshold of 10 cm. Select any street to follow its depth and incoming overflow.
+2. At the automatic 90-minute pause, 20 of 24 streets have flooded. Click **Deploy 4 pumps**. Blue markers show the four deepest sites. Select one to inspect its pumping rate.
+3. At 180 minutes, alternate **Without pumps** and **With pumps**. Under identical rainfall, mean depth changes from 25.5 to 4.3 cm. The number of flooded streets drops from 24 to 1. These results apply to this scripted scenario and deployment time.
+4. Reset to try an earlier deployment, or press **Continue** at the pause to skip deployment. Scrub the timeline to revisit a moment.
+
+The browser uses bundled Vashi seed streets. Map tiles need internet access, but street geometry, controls and calculations work without the weather API or database. No reports, alerts or fleet assignments are written. The illustrative model uses equal 350 m² pooling areas, elevation-based catchment factors and simplified overflow at shared junctions. Each pump removes water from its own site and adjacent segments. Results are uncalibrated and unsuitable for operational planning.
+
+Run `node --test src/demo/storm.test.js` from `frontend` to verify the simulation. Run `python export_demo.py` from `backend` to refresh the bundled street graph after seed changes.
+
 ## Vashi demo walkthrough
 
 1. Search for APMC in **Overview**. Select a street to inspect risk drivers, drainage load and estimated water depth. **Watch this street** pins its status in this browser.

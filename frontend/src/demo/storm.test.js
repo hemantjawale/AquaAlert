@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { changeRain, manualRate, rainAt } from "./storm.js";
 import { readFileSync } from "node:fs";
 import { defaultSites, OPENING, simulate, DECISION, END } from "./storm.js";
 
@@ -87,4 +88,38 @@ test("opening comparison has active pumps and visibly different flood classes", 
     assert.ok(plan[tick].flooded < baseline[tick].flooded);
     assert.ok(plan[tick].mean < baseline[tick].mean);
   }
+});
+
+test("a live downpour affects both maps going forward and stopping it leaves water to drain", () => {
+  const burst = changeRain([], 10, 150);
+  const track = changeRain(burst, 16, 0);
+  const left = simulate(streets, null, null, track);
+  const right = simulate(streets, 0, defaultSites(streets), track);
+  assert.deepEqual(left.slice(0, 11), baseline.slice(0, 11));
+  assert.deepEqual(
+    left.map((f) => f.rain),
+    right.map((f) => f.rain),
+  );
+  assert.ok(left[16].mean > baseline[16].mean);
+  for (const run of [left, right]) {
+    assert.ok(run[17].mean > 0);
+    assert.ok(run[END].mean < run[16].mean);
+  }
+  assert.ok(right[END].mean < left[END].mean);
+});
+
+test("partial intervals, rewinding and restoring automatic rain preserve the correct history", () => {
+  let track = changeRain([], 10.5, 150);
+  track = changeRain(track, 10.75, 0);
+  assert.equal(
+    simulate(streets, null, null, track)[11].rain,
+    90 * 0.5 + 150 * 0.25,
+  );
+  track = changeRain(track, 12, null);
+  assert.equal(simulate(streets, null, null, track)[13].rain, rainAt(13));
+  assert.equal(manualRate(track, 11), 0);
+  assert.equal(manualRate(track, 12), null);
+  assert.deepEqual(changeRain(track, 8, 35), [{ time: 8, rate: 35 }]);
+  for (const n of [-1, NaN, 151])
+    assert.throws(() => changeRain([], 5, n), RangeError);
 });

@@ -12,10 +12,48 @@ export const FLOOD_CM = 10;
 export const pumpRates = [12000, 10000, 9000, 8500]; // litres per minute
 const basinArea = 350; // square metres of pooled water per segment
 
-function rainAt(tick) {
+export function rainAt(tick) {
   if (tick <= 10) return tick * 9;
   if (tick <= 20) return 90;
   return Math.max(0, 90 - (tick - 20) * 8);
+}
+
+export const MAX_RAIN = 150;
+
+// Changes are recorded in fractional ticks so a short burst during playback
+// contributes only the rain that fell before the next slider change.
+export function changeRain(track, time, rate) {
+  if (
+    !Number.isFinite(time) ||
+    time < 0 ||
+    time >= END ||
+    (rate !== null && (!Number.isFinite(rate) || rate < 0 || rate > MAX_RAIN))
+  ) {
+    throw new RangeError("Invalid storm time or rain rate");
+  }
+  const prior = track.filter((event) => event.time < time);
+  if ((prior.at(-1)?.rate ?? null) !== rate) prior.push({ time, rate });
+  return prior;
+}
+
+export function manualRate(track, time) {
+  return track.findLast((event) => event.time <= time)?.rate ?? null;
+}
+
+function stepRain(track, tick) {
+  if (!tick) return 0;
+  const automatic = rainAt(tick);
+  let cursor = tick - 1;
+  let rate = manualRate(track, cursor) ?? automatic;
+  let total = 0;
+  for (const event of track) {
+    if (event.time <= cursor) continue;
+    if (event.time >= tick) break;
+    total += (event.time - cursor) * rate;
+    cursor = event.time;
+    rate = event.rate ?? automatic;
+  }
+  return total + (tick - cursor) * rate;
 }
 
 export function deepestSites(depth) {
@@ -26,7 +64,7 @@ export function deepestSites(depth) {
 }
 
 // Manual sites are ordered by pump number, independent of the current risk ranking.
-export function simulate(roads, deployAt = null, sites = null) {
+export function simulate(roads, deployAt = null, sites = null, rainTrack = []) {
   if (
     sites !== null &&
     (!sites.length ||
@@ -47,7 +85,7 @@ export function simulate(roads, deployAt = null, sites = null) {
   let pumps = [];
   const frames = [];
   for (let tick = 0; tick <= END; tick++) {
-    const rain = rainAt(tick);
+    const rain = stepRain(rainTrack, tick);
     // Convert effective rainfall from mm/hour to pooled cm per tick.
     const water = depth.map((d, i) =>
       Math.max(0, d + ((rain - drainage[i]) * catchments[i]) / 120),

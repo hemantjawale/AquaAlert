@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
-  Waves,
+  ArrowLeft,
+  MapPin,
   Maximize2,
   Minimize2,
   Play,
@@ -33,6 +34,7 @@ import {
   END,
   FLOOD_CM,
 } from "./storm";
+import Brand from "../components/Brand";
 import WaterLayer from "./WaterLayer";
 import "./demo.css";
 
@@ -44,10 +46,10 @@ const wardFit = {
   animate: false,
 };
 const levels = [
-  [0, "#43dfbc", "Below 5 cm"],
-  [5, "#ffd968", "5–10 cm"],
-  [FLOOD_CM, "#ff913d", "10–20 cm"],
-  [20, "#ff5269", "20+ cm"],
+  [0, "#06786e", "Below 5 cm"],
+  [5, "#886107", "5–10 cm"],
+  [FLOOD_CM, "#b45210", "10–20 cm"],
+  [20, "#bf3048", "20+ cm"],
 ];
 function color(depth) {
   return levels.filter(([min]) => depth >= min).at(-1)[1];
@@ -178,11 +180,11 @@ function DepthChart({ frames, tick, deployed, baseline }) {
       aria-label={`Average depth over ${span * 5} minutes, from zero to ${maxDepth} centimetres`}
     >
       {[4, 34, 64, 94].map((y) => (
-        <path key={y} d={"M0 " + y + "h360"} stroke="#2b4054" />
+        <path key={y} d={"M0 " + y + "h360"} stroke="#dce4ed" />
       ))}
       <polyline
         points={line(baseline)}
-        stroke="#ff8979"
+        stroke="#ef5b53"
         fill="none"
         strokeWidth="3"
       />
@@ -195,7 +197,7 @@ function DepthChart({ frames, tick, deployed, baseline }) {
           />
           <polyline
             points={line(frames)}
-            stroke="#42dec6"
+            stroke="#008d84"
             strokeWidth="3"
             fill="none"
           />
@@ -205,7 +207,7 @@ function DepthChart({ frames, tick, deployed, baseline }) {
         cx={x(tick)}
         cy={ordinate(frames[tick].mean)}
         r="4"
-        fill="white"
+        fill="#10213c"
       />
     </svg>
   );
@@ -412,10 +414,12 @@ export default function Demo() {
   return (
     <main className={expanded ? "demo expanded" : "demo"}>
       <header>
-        <div className="brand">
-          <Waves size={30} /> Jalrakshak <b>AI</b>
+        <Brand />
+        <div className="location">
+          <MapPin size={16} />
+          Vashi &amp; Sanpada
         </div>
-        <span>Vashi &amp; Sanpada · Flood simulation</span>
+        <span className="simulation-tag">Flood simulation</span>
         <button
           className="expand"
           aria-label={expanded ? "Show pump controls" : "Expand maps"}
@@ -426,58 +430,52 @@ export default function Demo() {
           {expanded ? "Show pump controls" : "Expand maps"}
         </button>
         <a href="./">
-          <X size={17} /> Exit demo
+          <ArrowLeft size={17} /> Dashboard
         </a>
       </header>
       <div className="demo-grid">
-        <section className="demo-map">
-          <div className="demo-stats">
-            <label className="rain-label" htmlFor="rain-rate">
-              <CloudRain size={20} />
-              {rain} mm/hr
-            </label>
-            <input
-              type="range"
-              id="rain-rate"
-              aria-label="Rainfall intensity"
-              aria-valuetext={rain + " millimetres per hour"}
-              min="0"
-              max={MAX_RAIN}
-              step="1"
-              value={rain}
-              disabled={finished || editing}
-              onChange={(e) => setRain(Number(e.target.value))}
-            />
-            <div className="rain-buttons">
-              {[
-                [0, "Stop rain"],
-                [15, "15"],
-                [45, "45"],
-                [120, "120"],
-                [null, "Auto"],
-              ].map(([rate, label]) => (
-                <button
-                  key={label}
-                  disabled={finished || editing}
-                  aria-pressed={override === rate}
-                  title={
-                    rate === null
-                      ? "Resume the automatic storm"
-                      : rate + " mm/hr"
-                  }
-                  onClick={() => setRain(rate)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            <span>
-              {difference > 0
-                ? difference + " fewer flooded streets"
-                : "Same flooded count"}
-            </span>
+        <div className="demo-stats">
+          <label className="rain-label" htmlFor="rain-rate">
+            <CloudRain size={22} /> Rainfall{" "}
+            <strong>
+              {rain} <small>mm/hr</small>
+            </strong>
+          </label>
+          <input
+            type="range"
+            id="rain-rate"
+            aria-label="Rainfall intensity"
+            aria-valuetext={rain + " millimetres per hour"}
+            min="0"
+            max={MAX_RAIN}
+            step="1"
+            value={rain}
+            disabled={finished || editing}
+            onChange={(e) => setRain(Number(e.target.value))}
+          />
+          <div className="rain-buttons">
+            {[
+              [0, "Stop rain"],
+              [15, "15"],
+              [45, "45"],
+              [120, "120"],
+              [null, "Auto"],
+            ].map(([rate, label]) => (
+              <button
+                key={label}
+                disabled={finished || editing}
+                aria-pressed={override === rate}
+                title={
+                  rate === null ? "Resume the automatic storm" : rate + " mm/hr"
+                }
+                onClick={() => setRain(rate)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
+        </div>
+        <section className="demo-map">
           <div className="paired">
             {[baseline, frames].map((series, index) => {
               const current = series[tick];
@@ -491,23 +489,37 @@ export default function Demo() {
               return (
                 <section key={index} className="scenario">
                   <div className="map-title">
-                    <b>{index ? "With pumps" : "Without pumps"}</b>
-                    <span>
-                      {index
-                        ? active
-                          ? actual.pumps.length + " active"
-                          : sites.length
-                            ? "Start at " + deployed * 5 + " min"
-                            : "No sites selected"
-                        : "No intervention"}
-                    </span>
-                    <div>
-                      <strong>
-                        {current.flooded}/{roads.length}
-                      </strong>{" "}
-                      flooded <strong>{current.mean.toFixed(1)} cm</strong> avg.
+                    <div className="scenario-name">
+                      <i />
+                      {index ? "With pumps" : "Without pumps"}
+                      <span>
+                        {index
+                          ? active
+                            ? actual.pumps.length + " active"
+                            : sites.length
+                              ? "Start at " + deployed * 5 + " min"
+                              : "No sites"
+                          : "Baseline"}
+                      </span>
+                    </div>
+                    <div className="scenario-values">
+                      <div>
+                        <strong>
+                          {current.flooded}
+                          <small> / {roads.length}</small>
+                        </strong>
+                        Flooded streets
+                      </div>
+                      <div>
+                        <strong>
+                          {current.mean.toFixed(1)}
+                          <small> cm</small>
+                        </strong>
+                        Avg. depth
+                      </div>
                       <em className={trend > 0.05 ? "rising" : "falling"}>
-                        {trendText} / 5 min
+                        {trendText}
+                        <small>Last 5 min</small>
                       </em>
                     </div>
                   </div>
@@ -528,13 +540,13 @@ export default function Demo() {
           </div>
           <div className="flow-note">
             <div>
-              <b>Largest overflow · left</b>
+              <b>Largest overflow</b>
               {spill
                 ? roads[spill.from].name + " → " + roads[spill.to].name
                 : "No overflow between streets"}
             </div>
             <div>
-              <b>Pumped in last 5 min · right</b>
+              <b>Water pumped in the last 5 min</b>
               {actual.pumpedLitres.toLocaleString("en-IN")} L
             </div>
           </div>
@@ -569,8 +581,13 @@ export default function Demo() {
           <h2>{editing ? "Choose pump sites" : "Pump impact"}</h2>
           {!editing && (
             <div className="impact-summary">
-              <strong>{(base.mean - actual.mean).toFixed(1)} cm</strong> lower
-              average depth
+              <div>
+                <strong>{Math.max(0, difference)}</strong>Fewer flooded streets
+              </div>
+              <div>
+                <strong>{(base.mean - actual.mean).toFixed(1)} cm</strong>Lower
+                avg. depth
+              </div>
             </div>
           )}
           <p className="cue" role="status">
@@ -770,7 +787,9 @@ export default function Demo() {
             seek(+e.target.value);
           }}
         />
-        <b>+{tick * 5} min</b>
+        <b>
+          {tick * 5} <small>/ {end * 5} min</small>
+        </b>
         <select
           aria-label="Playback speed"
           value={speed}

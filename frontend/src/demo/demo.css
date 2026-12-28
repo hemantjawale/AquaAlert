@@ -56,7 +56,7 @@
 }
 .demo-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(350px, 31vw, 460px);
+  grid-template-columns: minmax(0, 1fr) clamp(332px, 26vw, 400px);
   gap: 16px;
   min-height: 0;
   flex: 1;
@@ -138,30 +138,149 @@
 .demo h3 {
   margin: 18px 0 8px;
 }
-.compare-depth {
+
+.paired {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  background: var(--edge);
+  min-height: 0;
 }
-.compare-depth button {
-  display: block;
-  text-align: left;
-  border: 1px solid var(--edge);
-  padding: 8px 12px;
-  border-radius: 8px;
+.scenario {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #0c1724;
+  min-height: 0;
+}
+.map-title {
+  padding: 12px 16px;
   font-size: 13px;
+  color: var(--soft);
+  border-top: 1px solid var(--edge);
+}
+.map-title b,
+.chart-key span:first-child {
   color: #ff8979;
 }
-.compare-depth button:last-child {
+.map-title b {
+  font-size: 16px;
+}
+.map-title span {
+  float: right;
+  font-size: 12px;
+}
+.map-title div {
+  margin-top: 5px;
+}
+.map-title strong {
+  color: white;
+  font-size: 18px;
+}
+.map-title strong + strong {
+  margin-left: 12px;
+}
+.scenario:last-child .map-title b,
+.chart-key span:last-child,
+.plan-head button,
+.assignments b {
   color: var(--mint);
 }
-.compare-depth button[aria-pressed="true"] {
-  border-color: currentColor;
-  background: #172638;
+.plan-head,
+.chart-key {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
 }
-.compare-depth b {
-  display: block;
-  font-size: 20px;
+.plan-head b {
+  margin-right: auto;
+}
+.plan-head button:disabled {
+  color: var(--soft);
+  opacity: 0.6;
+}
+.assignments {
+  margin: 10px 0;
+}
+.assignments button {
+  width: 100%;
+  padding: 6px 0;
+  border-top: 1px solid var(--edge);
+  font-size: 12px;
+  text-align: left;
+}
+.assignments span {
+  flex: 1;
+}
+.assignments small {
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--soft);
+}
+.assignments button:hover {
+  background: #223649;
+}
+.chart-key span:before {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  border-top: 3px solid;
+  margin: 0 5px 3px 0;
+}
+.demo .leaflet-container {
+  min-width: 0;
+}
+.demo .leaflet-tooltip {
+  white-space: normal;
+  width: max-content;
+  max-width: 155px;
+}
+.demo .pump-label {
+  width: auto;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.demo .demo-road[aria-pressed="true"] {
+  color: var(--mint);
+}
+@media (max-width: 1050px) {
+  .map-title {
+    padding: 8px;
+  }
+  .map-title span {
+    float: none;
+    display: block;
+  }
+  .map-title strong {
+    font-size: 14px;
+  }
+}
+@media (max-width: 560px) {
+  .map-title {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .map-title b {
+    font-size: 13px;
+  }
+  .map-title span {
+    font-size: 10px;
+  }
+  .map-title strong {
+    font-size: 12px;
+  }
+  .map-title strong + strong {
+    margin-left: 3px;
+  }
+  .demo .leaflet-control-zoom {
+    display: none;
+  }
+  .demo .leaflet-control-attribution {
+    font-size: 8px;
+  }
+  .demo .demo-map {
+    height: 46dvh;
+  }
 }
 .depth-chart {
   width: 100%;

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   Waves,
   Play,
@@ -17,7 +17,14 @@ import {
   useMap,
 } from "react-leaflet";
 import roads from "./streets.json";
-import { simulate, DECISION, END, FLOOD_CM } from "./storm";
+import {
+  simulate,
+  deepestSites,
+  pumpRates,
+  DECISION,
+  END,
+  FLOOD_CM,
+} from "./storm";
 import "./demo.css";
 
 const baseline = simulate(roads);
@@ -32,40 +39,68 @@ function color(depth) {
   return levels.filter(([min]) => depth >= min).at(-1)[1];
 }
 
-function FitWard() {
+function FitWard({ sync }) {
   const map = useMap();
   useEffect(() => {
+    const group = sync.current;
+    group.maps.add(map);
+    function mirror() {
+      if (group.moving) return;
+      group.moving = true;
+      try {
+        for (const other of group.maps) {
+          if (other !== map)
+            other.setView(map.getCenter(), map.getZoom(), { animate: false });
+        }
+      } finally {
+        group.moving = false;
+      }
+    }
+    map.on("move", mirror);
     const observer = new ResizeObserver(() => {
       map.invalidateSize();
       map.fitBounds(bounds, { padding: [32, 32], animate: false });
     });
     observer.observe(map.getContainer());
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      map.off("move", mirror);
+      group.maps.delete(map);
+    };
   }, [map]);
   return null;
 }
 
-function StormMap({ frame, selected, select, crossings }) {
+function StormMap({ frames, tick, selected, select, sync, preview = [] }) {
+  const frame = frames[tick];
+  const previous = frames[Math.max(0, tick - 1)];
+  const markers = preview.length
+    ? preview.map((site) => ({ site }))
+    : frame.pumps;
   return (
     <MapContainer bounds={bounds} zoomSnap={0.25} scrollWheelZoom={false}>
-      <FitWard />
+      <FitWard sync={sync} />
       <TileLayer
         attribution="&copy; OpenStreetMap contributors"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      {crossings.map(({ road, d }) => (
-        <Polyline
-          key={frame.tick + road.id}
-          positions={road.coordinates}
-          interactive={false}
-          pathOptions={{
-            className: "threshold-flash",
-            color: d >= FLOOD_CM ? "#ffaf65" : "#43dfbc",
-            weight: 19,
-            opacity: 0.45,
-          }}
-        />
-      ))}
+      {roads.map((road, i) => {
+        const d = frame.depth[i];
+        if (d >= FLOOD_CM === previous.depth[i] >= FLOOD_CM) return null;
+        return (
+          <Polyline
+            key={frame.tick + road.id}
+            positions={road.coordinates}
+            interactive={false}
+            pathOptions={{
+              className: "threshold-flash",
+              color: d >= FLOOD_CM ? "#ffaf65" : "#43dfbc",
+              weight: 19,
+              opacity: 0.45,
+            }}
+          />
+        );
+      })}
       {roads.map((s, i) => (
         <Polyline
           key={s.id}
@@ -75,14 +110,14 @@ function StormMap({ frame, selected, select, crossings }) {
             weight: selected === i ? 13 : 5 + Math.min(5, frame.depth[i] / 4),
             opacity: selected === null || selected === i ? 1 : 0.52,
           }}
-          eventHandlers={{ click: () => select(i === selected ? null : i) }}
+          eventHandlers={{ click: () => select(i) }}
         >
           <Tooltip sticky>
             {s.name} · {frame.depth[i].toFixed(1)} cm
           </Tooltip>
         </Polyline>
       ))}
-      {frame.pumps.map(({ site }, i) => {
+      {markers.map(({ site }, i) => {
         const line = roads[site].coordinates;
         const mid =
           line.length === 2
@@ -91,14 +126,15 @@ function StormMap({ frame, selected, select, crossings }) {
         return (
           <CircleMarker
             eventHandlers={{
-              click: () => select(selected === site ? null : site),
+              click: () => select(site),
             }}
             key={site}
             center={mid}
             radius={10}
             pathOptions={{
               color: "#fff",
-              fillColor: "#0077d1",
+              fillColor: preview.length ? "#334155" : "#0077d1",
+              dashArray: preview.length ? "3 3" : undefined,
               fillOpacity: 1,
               weight: 2,
             }}
@@ -165,16 +201,18 @@ export default function Demo() {
   const [playing, play] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [deployed, deploy] = useState(null);
-  const [compare, showBaseline] = useState(false);
+  const [sites, setSites] = useState([]);
+  const sync = useRef({ maps: new Set(), moving: false });
+  const [limit, setLimit] = useState(false);
   const [selected, select] = useState(null);
   const frames = useMemo(
-    () => (deployed === null ? baseline : simulate(roads, deployed)),
-    [deployed],
+    () => (deployed === null ? baseline : simulate(roads, deployed, sites)),
+    [deployed, sites],
   );
   const actual = frames[tick],
     base = baseline[tick];
   const active = actual.pumps.length > 0;
-  const frame = compare && active ? base : actual;
+  const frame = actual;
   const finished = tick === END;
   const decision = tick === DECISION && deployed === null && !playing;
   useEffect(() => {
@@ -190,10 +228,29 @@ export default function Demo() {
     seek(0);
     play(run);
     deploy(null);
-    showBaseline(false);
+    setSites([]);
+    setLimit(false);
     select(null);
   }
-  const previous = (frame === base ? baseline : frames)[Math.max(0, tick - 1)];
+  const editing = deployed === null && !finished;
+  function choose(i) {
+    if (!editing) {
+      select(selected === i ? null : i);
+      return;
+    }
+    play(false);
+    setLimit(false);
+    if (sites.includes(i)) setSites(sites.filter((site) => site !== i));
+    else if (sites.length < pumpRates.length) setSites([...sites, i]);
+    else setLimit(true);
+  }
+  function revise() {
+    play(false);
+    seek(deployed ?? DECISION);
+    deploy(null);
+    select(null);
+  }
+  const previous = frames[Math.max(0, tick - 1)];
   const ranked = roads
     .map((road, i) => ({
       road,
@@ -233,16 +290,48 @@ export default function Demo() {
           <div className="demo-stats">
             <span>
               <CloudRain size={20} />
-              {frame.rain} mm/hr
+              {base.rain} mm/hr
             </span>
+            <span>+{tick * 5} min</span>
             <span>
-              {frame.flooded} / {roads.length} flooded
-            </span>
-            <span>
-              {active && compare ? "No pumps" : frame.pumps.length + " pumps"}
+              {active
+                ? base.flooded - actual.flooded + " fewer flooded"
+                : "Same storm"}
             </span>
           </div>
-          <StormMap {...{ frame, selected, select, crossings }} />
+          <div className="paired">
+            {[baseline, frames].map((series, index) => {
+              const current = series[tick];
+              return (
+                <section key={index} className="scenario">
+                  <div className="map-title">
+                    <b>{index ? "With pumps" : "Without pumps"}</b>
+                    <span>
+                      {index
+                        ? active
+                          ? actual.pumps.length + " active"
+                          : "Awaiting deployment"
+                        : "Baseline"}
+                    </span>
+                    <div>
+                      <strong>
+                        {current.flooded}/{roads.length}
+                      </strong>{" "}
+                      flooded <strong>{current.mean.toFixed(1)} cm</strong> mean
+                    </div>
+                  </div>
+                  <StormMap
+                    frames={series}
+                    tick={tick}
+                    sync={sync}
+                    selected={selected}
+                    select={choose}
+                    preview={index && editing ? sites : []}
+                  />
+                </section>
+              );
+            })}
+          </div>
           <div className="depth-key">
             {levels.map(([min, c, label]) => (
               <span key={min}>
@@ -257,54 +346,90 @@ export default function Demo() {
             {title}
             <small>+{tick * 5} min</small>
           </h2>
-          <p className="cue">
-            {finished
-              ? active
-                ? base.flooded -
-                  actual.flooded +
-                  " fewer streets flooded than without pumps."
-                : "Replay with pumps to compare the same storm."
-              : decision
-                ? "Deploy four pumps at the deepest streets or continue without intervention."
+          <p className="cue" role="status">
+            {editing
+              ? limit
+                ? "All four pumps assigned. Remove one to change streets."
+                : "Tap streets on either map or in the list to assign pumps. Tap again to remove."
+              : finished && !active
+                ? "Return to 90 minutes to try a pump plan."
                 : active
-                  ? "Pumps drain each site and its connected streets. Compare both maps below."
-                  : deployed !== null
-                    ? "Pumps scheduled at +" + deployed * 5 + " min."
-                    : "Watch for streets crossing 10 cm. Playback pauses at 90 minutes for deployment."}
+                  ? "Select a street to compare depths. Edit the plan to replay from deployment."
+                  : "Pumps scheduled at +" + deployed * 5 + " min."}
           </p>
-          <button
-            className="deploy"
-            disabled={deployed !== null || !tick || finished}
-            onClick={() => {
-              deploy(tick);
-              select(null);
-              play(true);
-            }}
-          >
-            <Droplets size={18} />
-            {deployed === null
-              ? "Deploy 4 pumps"
-              : (active ? "Deployed" : "Scheduled") +
-                " at +" +
-                deployed * 5 +
-                " min"}
-          </button>
-          <h3>Mean water depth {active && "· Select a map"}</h3>
-          <div className="compare-depth">
+          <div className="plan-head">
+            <b>
+              {sites.length} / {pumpRates.length} pumps
+            </b>
+            {editing && (
+              <>
+                <button
+                  onClick={() => {
+                    play(false);
+                    setSites(deepestSites(base.depth));
+                    setLimit(false);
+                  }}
+                  disabled={!tick}
+                >
+                  Auto-pick deepest
+                </button>
+                <button
+                  disabled={!sites.length}
+                  onClick={() => {
+                    setSites([]);
+                    setLimit(false);
+                  }}
+                >
+                  Clear
+                </button>
+              </>
+            )}
+          </div>
+          <div className="assignments">
+            {sites.map((site, k) => (
+              <button
+                key={site}
+                onClick={() => choose(site)}
+                aria-label={
+                  (editing ? "Remove " : "Inspect ") + roads[site].name
+                }
+              >
+                <b>P{k + 1}</b>
+                <span>{roads[site].name}</span>
+                <small>{pumpRates[k].toLocaleString("en-IN")} L/min</small>
+                {editing && <X size={14} />}
+              </button>
+            ))}
+          </div>
+          {editing ? (
             <button
-              aria-pressed={!active || compare}
-              disabled={!active}
-              onClick={() => showBaseline(true)}
+              className="deploy"
+              disabled={!tick || !sites.length}
+              onClick={() => {
+                deploy(tick);
+                setLimit(false);
+                play(true);
+              }}
             >
-              Without pumps<b>{base.mean.toFixed(1)} cm</b>
+              <Droplets size={18} />
+              {sites.length
+                ? "Deploy " +
+                  sites.length +
+                  " pump" +
+                  (sites.length === 1 ? "" : "s")
+                : "Choose pump sites"}
             </button>
-            <button
-              aria-pressed={active && !compare}
-              disabled={!active}
-              onClick={() => showBaseline(false)}
-            >
-              With pumps<b>{active ? actual.mean.toFixed(1) + " cm" : "—"}</b>
+          ) : (
+            <button className="deploy" onClick={revise}>
+              {deployed === null
+                ? "Try pumps at +90 min"
+                : "Edit plan at +" + deployed * 5 + " min"}
             </button>
+          )}
+          <h3>Mean water depth</h3>
+          <div className="chart-key">
+            <span>Without pumps</span>
+            <span>With pumps</span>
           </div>
           <DepthChart {...{ frames, tick, deployed }} />
           <div className="chart-axis">
@@ -319,8 +444,10 @@ export default function Demo() {
                 ? "Threshold crossings · " + crossings.length
                 : "Deepest street"}
           </h3>
-          <p className="focus">
-            {roads[focus].name} · {frame.depth[focus].toFixed(1)} cm
+          <p className="focus">{roads[focus].name}</p>
+          <p className="depth-pair">
+            Without {base.depth[focus].toFixed(1)} cm · With{" "}
+            {actual.depth[focus].toFixed(1)} cm
           </p>
           {frame.pumps.map(
             ({ site, rate }, index) =>
@@ -337,10 +464,16 @@ export default function Demo() {
             <button
               className="demo-road"
               key={road.id}
-              aria-pressed={selected === i}
-              onClick={() => select(i === selected ? null : i)}
+              aria-pressed={editing ? sites.includes(i) : selected === i}
+              onClick={() => choose(i)}
             >
-              <span>{road.name}</span>
+              <span>
+                {editing &&
+                  (sites.includes(i)
+                    ? "P" + (sites.indexOf(i) + 1) + " · "
+                    : "+ ")}
+                {road.name}
+              </span>
               <b style={{ color: color(d) }}>
                 {change > 0.05 ? "↑" : change < -0.05 ? "↓" : "·"}{" "}
                 {d.toFixed(1)} cm
@@ -392,7 +525,8 @@ export default function Demo() {
         </select>
       </footer>
       <p className="demo-note">
-        Illustrative simulation · Flooded at 10 cm · No live dispatch
+        Illustrative simulation · Flooded at 10 cm · Playback pauses at 90 min ·
+        No live dispatch
       </p>
     </main>
   );

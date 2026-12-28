@@ -2,9 +2,9 @@ import React, { useState } from "react";
 import { Camera, Check, CheckCircle2, Flag, Send, Trash2 } from "lucide-react";
 
 const STATUS_BADGE = {
-  verified: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
-  pending: "bg-yellow-500/20 text-yellow-300 border-yellow-500/40",
-  flagged: "bg-red-500/20 text-red-300 border-red-500/40",
+  verified: "bg-emerald-500/20 text-emerald-700 border-emerald-500/40",
+  pending: "bg-yellow-500/20 text-yellow-700 border-yellow-500/40",
+  flagged: "bg-red-500/20 text-red-700 border-red-500/40",
 };
 
 export default function CitizenReportPanel({
@@ -51,19 +51,19 @@ export default function CitizenReportPanel({
     <div className="flex flex-col gap-3">
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl bg-slate-900/95 border border-slate-700/80 p-3.5 flex flex-col gap-2.5"
+        className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex flex-col gap-2.5"
       >
-        <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
-          <Camera size={15} className="text-sky-400 shrink-0" />
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+          <Camera size={15} className="text-sky-700 shrink-0" />
           <span>Report Waterlogging</span>
         </div>
 
         <div>
-          <label className="block text-xs text-slate-300 mb-1 font-medium">Street / Pocket</label>
+          <label className="block text-xs text-slate-600 mb-1 font-medium">Street / Pocket</label>
           <select
             value={streetId}
             onChange={(e) => setStreetId(e.target.value)}
-            className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100"
+            className="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
           >
             {streets.map((s) => (
               <option key={s.id} value={s.id}>
@@ -75,7 +75,7 @@ export default function CitizenReportPanel({
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-xs text-slate-300 mb-1 font-medium">
+            <label className="block text-xs text-slate-600 mb-1 font-medium">
               Water Depth (cm)
             </label>
             <input
@@ -85,39 +85,39 @@ export default function CitizenReportPanel({
               value={depthCm}
               onChange={(e) => setDepthCm(e.target.value)}
               required
-              className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100"
+              className="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
             />
           </div>
           <div>
-            <label className="block text-xs text-slate-300 mb-1 font-medium">Your Name</label>
+            <label className="block text-xs text-slate-600 mb-1 font-medium">Your Name</label>
             <input
               type="text"
               value={reporterName}
               onChange={(e) => setReporterName(e.target.value)}
-              className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100"
+              className="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs text-slate-300 mb-1 font-medium">Observation</label>
+          <label className="block text-xs text-slate-600 mb-1 font-medium">Observation</label>
           <textarea
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             required
-            className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100"
+            className="w-full px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
           />
         </div>
 
         <div>
-          <label className="block text-xs text-slate-300 mb-1 font-medium">
+          <label className="block text-xs text-slate-600 mb-1 font-medium">
             Photo Evidence (optional)
           </label>
           <input
             type="file"
             accept="image/*"
-            className="text-xs text-slate-300"
+            className="text-xs text-slate-600"
             onChange={(e) => setPhoto(e.target.files?.[0] || null)}
           />
         </div>
@@ -125,30 +125,30 @@ export default function CitizenReportPanel({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
         >
           <Send size={14} />
           {submitting ? "Verifying against sensors & rain..." : "Submit & Auto-Verify"}
         </button>
 
         {lastResult?.report && (
-          <div className="mt-1 p-2.5 rounded-lg bg-slate-950/80 border border-slate-700 text-xs">
+          <div className="mt-1 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-bold text-slate-100">
-                <CheckCircle2 size={14} className="text-sky-400" />
+              <span className="flex items-center gap-1.5 font-bold text-slate-900">
+                <CheckCircle2 size={14} className="text-sky-700" />
                 Verification Result
               </span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold border uppercase ${
+                className={`px-2 py-0.5 rounded-full text-xs font-bold border uppercase ${
                   STATUS_BADGE[lastResult.report.verification_status] || ""
                 }`}
               >
                 {lastResult.report.verification_status}
               </span>
             </div>
-            <div className="text-slate-200 mt-1">{lastResult.report.verification_reason}</div>
+            <div className="text-slate-800 mt-1">{lastResult.report.verification_reason}</div>
             {lastResult.alert_triggered && (
-              <div className="text-red-300 mt-1.5 font-semibold">
+              <div className="text-red-700 mt-1.5 font-semibold">
                 Alert fired: {lastResult.alert_triggered.title} (
                 {lastResult.alert_triggered.severity})
               </div>
@@ -157,48 +157,48 @@ export default function CitizenReportPanel({
         )}
       </form>
 
-      <div className="rounded-xl bg-slate-900/95 border border-slate-700/80 p-3.5 flex flex-col gap-2">
-        <div className="text-sm font-bold text-slate-100">
+      <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex flex-col gap-2">
+        <div className="text-sm font-bold text-slate-900">
           Recent Citizen Reports ({reports.length})
         </div>
         {reports.map((r) => (
           <div
             key={r.id}
-            className="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs flex flex-col gap-1"
+            className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs flex flex-col gap-1"
           >
             <div className="flex justify-between items-center gap-2">
-              <strong className="text-slate-100">{r.sector}</strong>
+              <strong className="text-slate-900">{r.sector}</strong>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                className={`px-2 py-0.5 rounded-full text-xs font-bold border ${
                   STATUS_BADGE[r.verification_status] || ""
                 }`}
               >
                 {r.verification_status} ({Math.round(r.confidence_score * 100)}%)
               </span>
             </div>
-            <div className="text-slate-200">
+            <div className="text-slate-800">
               ~{r.reported_depth_cm} cm — {r.description}
             </div>
-            <div className="text-[11px] text-slate-400">{r.verification_reason}</div>
+            <div className="text-xs text-slate-500">{r.verification_reason}</div>
             <div className="flex gap-1.5 pt-1">
               <button
                 type="button"
                 onClick={() => onUpdateReportStatus(r.id, "verified")}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold hover:bg-emerald-500/25"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-xs font-semibold hover:bg-emerald-500/25"
               >
                 <Check size={11} /> Verify
               </button>
               <button
                 type="button"
                 onClick={() => onUpdateReportStatus(r.id, "flagged")}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-yellow-500/15 text-yellow-300 border border-yellow-500/30 text-[10px] font-semibold hover:bg-yellow-500/25"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-yellow-500/15 text-yellow-700 border border-yellow-500/30 text-xs font-semibold hover:bg-yellow-500/25"
               >
                 <Flag size={11} /> Flag
               </button>
               <button
                 type="button"
                 onClick={() => onDeleteReport(r.id)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/30 text-[10px] font-semibold hover:bg-red-500/25 ml-auto"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-500/15 text-red-700 border border-red-500/30 text-xs font-semibold hover:bg-red-500/25 ml-auto"
               >
                 <Trash2 size={11} /> Delete
               </button>

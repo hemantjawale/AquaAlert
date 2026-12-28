@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   CircleMarker,
   MapContainer,
+  Marker,
   Polyline,
   Popup,
   TileLayer,
@@ -13,14 +14,21 @@ import {
 
 const VASHI_CENTER = [19.0745, 73.001];
 
-function FitBounds({ streets, selectedStreetId }) {
+function FitBounds({ streets, selectedStreetId, expanded }) {
   const map = useMap();
   const previous = useRef();
   useEffect(() => {
-    const observer = new ResizeObserver(() => map.invalidateSize());
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+      if (!selectedStreetId && streets.length)
+        map.fitBounds(
+          streets.flatMap((s) => s.coordinates),
+          { padding: [32, 32], animate: false },
+        );
+    });
     observer.observe(map.getContainer());
     return () => observer.disconnect();
-  }, [map]);
+  }, [map, expanded, selectedStreetId, streets.length]);
 
   useEffect(() => {
     if (previous.current === selectedStreetId || !streets.length) return;
@@ -45,6 +53,9 @@ function FitBounds({ streets, selectedStreetId }) {
 
 export default function FloodMap({
   streets,
+  pins,
+  highlighted,
+  expanded,
   sensors,
   reports,
   historicalSpots,
@@ -68,8 +79,45 @@ export default function FloodMap({
           attribution="&copy; OpenStreetMap contributors"
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <FitBounds streets={streets} selectedStreetId={selectedStreetId} />
+        <FitBounds
+          expanded={expanded}
+          streets={streets}
+          selectedStreetId={selectedStreetId}
+        />
 
+        {streets.map((st) => (
+          <Polyline
+            key={"outline" + st.id}
+            positions={st.coordinates}
+            interactive={false}
+            pathOptions={{
+              color: highlighted === st.id ? "#142d58" : "white",
+              weight: highlighted === st.id ? 12 : 9,
+              opacity: 0.93,
+            }}
+          />
+        ))}
+        {pins.map((st, i) => {
+          const coords = st.coordinates;
+          const mid =
+            coords.length === 2
+              ? coords[0].map((n, k) => (n + coords[1][k]) / 2)
+              : coords[Math.floor(coords.length / 2)];
+          return (
+            <Marker
+              key={st.id}
+              position={mid}
+              title={st.name}
+              icon={L.divIcon({
+                className:
+                  "rank-pin" + (highlighted === st.id ? " active" : ""),
+                html: String(i + 1),
+                iconSize: [27, 27],
+              })}
+              eventHandlers={{ click: () => onSelectStreet(st) }}
+            />
+          );
+        })}
         {/* Street segments colored by flood severity */}
         {streets.map((st) => {
           const isSelected = st.id === selectedStreetId;
@@ -79,8 +127,8 @@ export default function FloodMap({
               positions={st.coordinates}
               pathOptions={{
                 color: st.color,
-                weight: isSelected ? 9 : 6,
-                opacity: isSelected ? 1.0 : 0.88,
+                weight: isSelected ? 9 : 5,
+                opacity: highlighted && highlighted !== st.id ? 0.5 : 1,
               }}
               eventHandlers={{
                 click: () => onSelectStreet(st),
@@ -230,7 +278,7 @@ export default function FloodMap({
         <button
           type="button"
           onClick={() => setLegendOpen((v) => !v)}
-          className="flex items-center justify-between gap-4 font-bold text-slate-100 w-full text-left"
+          className="flex items-center justify-between gap-4 font-bold text-slate-900 w-full text-left"
         >
           <span className="flex gap-3">
             {["Low", "Medium", "High", "Severe"].map((label, i) => (
@@ -249,7 +297,7 @@ export default function FloodMap({
         </button>
 
         {legendOpen && (
-          <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-700/80">
+          <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-200">
             <div className="legend-row">
               <span className="swatch" style={{ background: "#22c55e" }} /> Low
               (&lt;30)
@@ -268,15 +316,15 @@ export default function FloodMap({
               />{" "}
               Severe (75+)
             </div>
-            <div className="text-[11px] text-slate-300 space-y-0.5 pt-1">
+            <div className="text-xs text-slate-600 space-y-0.5 pt-1">
               <div>
-                <span className="text-sky-400">●</span> Cyan /{" "}
-                <span className="text-amber-400">●</span> Orange /{" "}
-                <span className="text-red-400">●</span> Red dot: IoT Drain
+                <span className="text-sky-700">●</span> Cyan /{" "}
+                <span className="text-amber-700">●</span> Orange /{" "}
+                <span className="text-red-700">●</span> Red dot: IoT Drain
                 Sensor
               </div>
               <div>
-                <span className="text-purple-400">●</span> Purple dot: Past
+                <span className="text-purple-700">●</span> Purple dot: Past
                 Flood Hotspot
               </div>
               <div>

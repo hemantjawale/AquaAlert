@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Waves,
+  Play,
+  Maximize2,
+  Minimize2,
+  ChevronRight,
   MapPin,
   Bell,
   CloudRain,
@@ -19,6 +22,7 @@ import {
 import { api } from "./api";
 import AuthorityDashboard from "./components/AuthorityDashboard";
 import CitizenReportPanel from "./components/CitizenReportPanel";
+import Brand from "./components/Brand";
 import FloodMap from "./components/FloodMap";
 import RoutePlanner from "./components/RoutePlanner";
 import StormControls from "./components/StormControls";
@@ -93,8 +97,12 @@ export default function App() {
   const [gauges, showGauges] = useState(true);
   const [history, showHistory] = useState(false);
   const panel = useRef(null);
+  const [fullMap, setFullMap] = useState(false);
+  const [hovered, setHovered] = useState(null);
 
   function openTab(id, street = null) {
+    setFullMap(false);
+    setHovered(null);
     select(street);
     setTab(id);
     panel.current.scrollTop = 0;
@@ -203,14 +211,18 @@ export default function App() {
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
     );
+  const categories = ["Severe", "High", "Medium", "Low"];
+  const counts = categories.map(
+    (level) => streets.filter((s) => s.severity === level).length,
+  );
   const metrics = [
-    [CloudRain, "Rainfall", rainfall, "mm/hr", "#55c5ff", "storm"],
+    [CloudRain, "Rainfall", rainfall, "mm/hr", "#2964e9", "storm"],
     [
       TriangleAlert,
       "High or severe",
       streets.filter((s) => s.risk_score >= 55).length,
       "streets",
-      "#ff9176",
+      "#de4054",
       "streets",
     ],
     [
@@ -218,7 +230,7 @@ export default function App() {
       "Peak depth",
       Math.max(0, ...streets.map((s) => s.predicted_depth_cm)),
       "cm",
-      "#ffca68",
+      "#6953dc",
       "streets",
     ],
     [
@@ -226,73 +238,90 @@ export default function App() {
       "Sensor warnings",
       sensors.filter((s) => s.status !== "normal").length,
       "/ " + sensors.length,
-      "#41d8bc",
+      "#008984",
       "storm",
     ],
   ];
   return (
-    <>
+    <div className={"operations" + (fullMap ? " full-map" : "")}>
       <header className="topbar">
-        <div className="brand">
-          <Waves size={32} />
-          Jalrakshak <b>AI</b>
+        <Brand />
+        <div className="location">
+          <MapPin size={16} /> Vashi, Navi Mumbai
         </div>
-        <nav>
-          {tabs.map(([id, label, Icon]) => (
-            <button
-              key={id}
-              aria-pressed={tab === id}
-              onClick={() => openTab(id)}
-            >
-              <Icon size={17} />
-              {label}
-            </button>
-          ))}
-        </nav>
+        <div className="sync-info">
+          <i />
+          Simulation{" "}
+          <span>
+            {pending
+              ? "Updating…"
+              : data.updated
+                ? "Updated " + data.updated.toLocaleTimeString()
+                : "Disconnected"}
+          </span>
+        </div>
         <button
           className="alerts"
           onClick={() => openTab("authority")}
           aria-live="polite"
+          aria-label={alerts.length + " alerts"}
         >
-          <Bell size={16} />
-          {alerts.length} alerts
+          <Bell size={18} />
+          <b>{alerts.length}</b>
         </button>
+        <a className="demo-link" href="?demo">
+          <Play size={15} fill="currentColor" />
+          Run demo
+        </a>
       </header>
-      {error && (
-        <button
-          role="alert"
-          className="bg-red-950 text-sm p-2"
-          onClick={refresh}
-        >
-          {error} · Retry
-        </button>
-      )}
-      {monitored && (
-        <button
-          className="watch"
-          aria-live="polite"
-          style={{ color: monitored.color }}
-          onClick={() => openTab("streets", watched)}
-        >
-          Watching {monitored.name} · {monitored.severity} risk ·{" "}
-          {monitored.predicted_depth_cm} cm
-        </button>
-      )}
+      <nav aria-label="Main navigation">
+        {tabs.map(([id, label, Icon]) => (
+          <button
+            key={id}
+            aria-pressed={tab === id}
+            onClick={() => openTab(id)}
+          >
+            <Icon size={21} />
+            {label}
+          </button>
+        ))}
+      </nav>
       <main className="dashboard">
+        {error && (
+          <button
+            role="alert"
+            className="bg-red-950 text-sm p-2"
+            onClick={refresh}
+          >
+            {error} · Retry
+          </button>
+        )}
+        {monitored && (
+          <button
+            className="watch"
+            aria-live="polite"
+            style={{ color: monitored.color }}
+            onClick={() => openTab("streets", watched)}
+          >
+            Watching {monitored.name} · {monitored.severity} risk ·{" "}
+            {monitored.predicted_depth_cm} cm
+          </button>
+        )}
         <div className="heading">
           <h1>
-            <MapPin size={18} />
-            Vashi, Navi Mumbai
+            {
+              {
+                streets: "Flood overview",
+                storm: "Storm simulation",
+                citizen: "Incident reports",
+                authority: "Emergency response",
+                route: "Route planner",
+              }[tab]
+            }
           </h1>
-          <a className="demo-link" href="?demo">
-            ▶ Hackathon demo
-          </a>
-          <span>
-            Simulation ·{" "}
-            {pending
-              ? "Updating…"
-              : data.updated?.toLocaleTimeString() || "Disconnected"}
-          </span>
+          <button onClick={() => openTab("storm")}>
+            <SlidersHorizontal size={16} /> Adjust conditions
+          </button>
         </div>
         <div className="metrics">
           {metrics.map(([Icon, title, value, unit, color, id]) => (
@@ -306,7 +335,7 @@ export default function App() {
                 openTab(id);
               }}
             >
-              <Icon style={{ color, background: color + "16" }} />
+              <Icon style={{ color, background: color + "11" }} />
               <div>
                 {title}
                 <strong>
@@ -319,7 +348,7 @@ export default function App() {
         <div className="workspace">
           <section className="map-card">
             <div className="map-head">
-              <h2>Flood risk map</h2>
+              <h2>Street risk map</h2>
               <Layers size={15} />
               <label>
                 <input
@@ -337,8 +366,18 @@ export default function App() {
                 />{" "}
                 History
               </label>
+              <button
+                className="fit-map"
+                aria-label={fullMap ? "Show street panel" : "Expand map"}
+                onClick={() => setFullMap(!fullMap)}
+              >
+                {fullMap ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+              </button>
             </div>
             <FloodMap
+              highlighted={hovered}
+              pins={tab === "streets" && !street ? ranked.slice(0, 4) : []}
+              expanded={fullMap}
               streets={streets}
               sensors={sensors}
               reports={reports}
@@ -394,11 +433,36 @@ export default function App() {
               ) : (
                 <>
                   <h2>
-                    Street risk ranking{" "}
+                    Street priorities{" "}
                     <small>
                       {ranked.length} of {streets.length}
                     </small>
                   </h2>
+                  <div className="risk-summary">
+                    <div className="risk-strip">
+                      {categories.map((level, i) => (
+                        <i
+                          key={level}
+                          data-level={level}
+                          style={{ flex: counts[i] }}
+                        />
+                      ))}
+                    </div>
+                    <div className="risk-buttons">
+                      {categories.map((level, i) => (
+                        <button
+                          key={level}
+                          aria-pressed={severity === level}
+                          onClick={() =>
+                            filter(severity === level ? "All" : level)
+                          }
+                        >
+                          <i data-level={level} />
+                          {level} <b>{counts[i]}</b>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="filters">
                     <label>
                       <Search size={16} />
@@ -432,22 +496,28 @@ export default function App() {
                       ))}
                     </select>
                   </div>
-                  {ranked.map((st) => (
+                  {ranked.map((st, index) => (
                     <button
                       className="street"
                       key={st.id}
+                      onMouseEnter={() => setHovered(st.id)}
+                      onMouseLeave={() => setHovered(null)}
+                      onFocus={() => setHovered(st.id)}
+                      onBlur={() => setHovered(null)}
                       onClick={() => openTab("streets", st.id)}
                     >
-                      <div>
+                      <span className="place-number">{index + 1}</span>
+                      <div className="street-name">
                         <b>{st.name}</b>
                         <p>
                           {st.sector} · {st.predicted_depth_cm} cm
                         </p>
                       </div>
-                      <div style={{ color: st.color }}>
+                      <div className="rating" data-level={st.severity}>
                         <strong>{st.risk_score}</strong>
-                        {st.severity}
+                        <span>{st.severity}</span>
                       </div>
+                      <ChevronRight size={14} />
                     </button>
                   ))}
                   {!ranked.length && (
@@ -508,6 +578,6 @@ export default function App() {
           </aside>
         </div>
       </main>
-    </>
+    </div>
   );
 }

@@ -1,0 +1,259 @@
+.demo-link,
+.demo .run,
+.demo .deploy {
+  background: var(--mint);
+  color: #05221d;
+  font-weight: 700;
+  border-radius: 9px;
+  padding: 9px 16px;
+}
+.demo-link:hover,
+.demo .run:hover,
+.demo .deploy:enabled:hover {
+  background: #91f9e7;
+}
+.demo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 2vw;
+  height: 100dvh;
+}
+.demo header,
+.demo footer,
+.demo header a,
+.demo button,
+.demo-stats,
+.depth-key,
+.depth-key span,
+.demo-stats span,
+.chart-axis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.demo header,
+.demo-stats,
+.depth-key,
+.chart-axis,
+.demo-road {
+  justify-content: space-between;
+}
+.demo header span,
+.demo h3 {
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.demo header a,
+.demo footer button,
+.demo select {
+  border: 1px solid var(--edge);
+  padding: 10px 14px;
+  border-radius: 9px;
+}
+.demo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 31vw, 460px);
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+.demo-map,
+.demo footer {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.demo-map {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.demo-stats,
+.depth-key {
+  padding: 14px 20px;
+}
+.demo-stats {
+  font-size: 17px;
+  font-weight: 650;
+}
+.demo-stats span:first-child {
+  color: #7dd3fc;
+}
+.demo-stats span:last-child {
+  color: var(--mint);
+}
+.depth-key {
+  justify-content: center;
+  gap: 24px;
+  font-size: 13px;
+}
+.depth-key i {
+  width: 16px;
+  height: 5px;
+  border-radius: 4px;
+}
+.demo .leaflet-container {
+  background-color: #122131;
+  background-image:
+    linear-gradient(#203144 1px, transparent 1px),
+    linear-gradient(90deg, #203144 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.demo .leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) saturate(0.25) brightness(0.7);
+}
+.demo .leaflet-overlay-pane path {
+  transition:
+    stroke 0.35s,
+    stroke-width 0.35s;
+}
+.demo .pump-label {
+  box-shadow: none;
+  background: none;
+  color: white;
+  border: 0;
+  font-weight: bold;
+  font-size: 10px;
+}
+.demo h2 {
+  font-size: 21px;
+}
+.demo .cue {
+  margin: 6px 0 14px;
+  min-height: 40px;
+}
+.demo .deploy {
+  width: 100%;
+  justify-content: center;
+  padding: 12px;
+}
+.demo .deploy:disabled {
+  color: var(--soft);
+  background: #233548;
+}
+.demo h3 {
+  margin: 18px 0 8px;
+}
+.compare-depth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.compare-depth button {
+  display: block;
+  text-align: left;
+  border: 1px solid var(--edge);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #ff8979;
+}
+.compare-depth button:last-child {
+  color: var(--mint);
+}
+.compare-depth button[aria-pressed="true"] {
+  border-color: currentColor;
+  background: #172638;
+}
+.compare-depth b {
+  display: block;
+  font-size: 20px;
+}
+.depth-chart {
+  width: 100%;
+  margin-top: 12px;
+  overflow: visible;
+}
+.chart-axis,
+.demo-note {
+  font-size: 12px;
+  color: var(--soft);
+  text-align: center;
+}
+.demo .focus {
+  font-size: 15px;
+  color: white;
+  font-weight: 600;
+}
+.demo-road {
+  width: 100%;
+  border-bottom: 1px solid var(--edge);
+  padding: 10px 0;
+  text-align: left;
+  font-size: 13px;
+}
+.demo-road b,
+.demo footer b {
+  white-space: nowrap;
+}
+.demo-road:hover,
+.demo-road[aria-pressed="true"] {
+  background: #223649;
+}
+.demo footer {
+  padding: 10px 14px;
+  gap: 16px;
+}
+.demo footer input {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.demo select {
+  background: #13273a;
+}
+@media (max-width: 850px) {
+  .heading .demo-link {
+    order: 3;
+    width: 100%;
+    text-align: center;
+  }
+  .demo {
+    height: auto;
+    padding: 10px;
+    gap: 8px;
+  }
+  .demo header span {
+    display: none;
+  }
+  .demo-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .demo-map {
+    height: 43dvh;
+    min-height: 300px;
+  }
+  .demo-stats,
+  .depth-key {
+    padding: 10px;
+    font-size: 12px;
+    gap: 8px;
+  }
+  .demo aside {
+    max-height: 70dvh;
+    overflow: auto;
+  }
+  .demo footer {
+    position: sticky;
+    bottom: 4px;
+    z-index: 1010;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 8px;
+    justify-content: space-between;
+  }
+  .demo footer button,
+  .demo footer select {
+    padding: 8px 10px;
+  }
+  .demo footer input {
+    order: -1;
+    flex-basis: 100%;
+  }
+}

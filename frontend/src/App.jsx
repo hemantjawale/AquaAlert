@@ -99,7 +99,9 @@ export default function App() {
     setTab(id);
     panel.current.scrollTop = 0;
     if (window.matchMedia("(max-width: 850px)").matches) {
-      requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "start" }));
+      requestAnimationFrame(() =>
+        panel.current?.scrollIntoView({ block: "start" }),
+      );
     }
   }
 
@@ -282,6 +284,9 @@ export default function App() {
             <MapPin size={18} />
             Vashi, Navi Mumbai
           </h1>
+          <a className="demo-link" href="?demo">
+            ▶ Hackathon demo
+          </a>
           <span>
             Simulation ·{" "}
             {pending

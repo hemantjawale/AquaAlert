@@ -70,7 +70,7 @@
 }
 .demo-map {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
 .demo-stats,
 .depth-key {
@@ -380,7 +380,8 @@
   }
 }
 
-.flood-water {
+/* Above Leaflet tiles (200), below clickable road geometry (400). */
+.demo .leaflet-map-pane canvas.flood-water {
   position: absolute;
   z-index: 390;
   pointer-events: none;
@@ -484,5 +485,45 @@
   }
   .demo .map-title {
     font-size: 10px;
+  }
+}
+
+.flow-note {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--edge);
+  background: #0c1724;
+  font-size: 12px;
+}
+.flow-note div {
+  padding: 8px 14px;
+  min-height: 72px;
+}
+.flow-note div + div {
+  border-left: 1px solid var(--edge);
+}
+.flow-note b {
+  display: block;
+  color: #96dafc;
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+.flow-note div + div b {
+  color: var(--mint);
+}
+.demo .depth-key {
+  padding: 9px;
+}
+@media (max-width: 850px) {
+  .demo .demo-map {
+    height: max(52dvh, 390px);
+  }
+  .flow-note div {
+    padding: 5px 8px;
+    min-height: 76px;
+  }
+  .flow-note,
+  .flow-note b {
+    font-size: 11px;
   }
 }

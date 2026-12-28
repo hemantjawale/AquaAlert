@@ -102,6 +102,9 @@ export function simulate(roads, deployAt = null, sites = null) {
       inflow,
       transfers,
       withdrawals,
+      pumpedLitres: Math.round(
+        withdrawals.reduce((total, w) => total + w.amount, 0) * 10 * basinArea,
+      ),
       depth: [...depth],
       flooded: depth.filter((d) => d >= FLOOD_CM).length,
       mean: depth.reduce((a, b) => a + b, 0) / roads.length,

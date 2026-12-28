@@ -41,14 +41,29 @@ function pool(field, w, h, x, y, r, d) {
   }
 }
 
-function paintSurface(ctx, buffer, lines, a, b, t, time, scale) {
+function paintSurface(ctx, buffer, lines, a, b, t, time, scale, frame) {
+  // Stagger the newly wet cells from each receiving junction inward.
+  const arrival = new Map();
+  for (const { to, node } of frame.transfers) {
+    const end = roads[to].nodes[0] === node ? 0 : last;
+    if (!arrival.has(to)) arrival.set(to, []);
+    arrival.get(to).push(end);
+  }
   const { field, image } = buffer;
   const { width: w, height: h, data } = image;
   field.fill(0);
   lines.forEach((line, i) => {
     let prior = 0;
     line.forEach(({ x, y }, k) => {
-      const depth = mix(a[i][k], b[i][k], t);
+      let progress = t;
+      if (arrival.has(i) && b[i][k] > a[i][k]) {
+        const distance = Math.min(
+          ...arrival.get(i).map((end) => Math.abs(end - k)),
+        );
+        const delay = Math.min(0.55, distance * 0.055);
+        progress = clamp((t - delay) / (1 - delay));
+      }
+      const depth = mix(a[i][k], b[i][k], progress);
       const p = line[k - 1] ?? line[k];
       if (Math.max(prior, depth) > 0.15) {
         const steps = Math.max(1, Math.ceil(Math.hypot(x - p.x, y - p.y) / 3));
@@ -188,6 +203,7 @@ export default function WaterLayer({ frames, clock, tick, playing }) {
         time - i,
         time,
         scale,
+        frames[next],
       );
       currents(ctx, lines, frames[time === i ? i : next], time);
     };

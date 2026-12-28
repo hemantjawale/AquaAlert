@@ -51,9 +51,13 @@ Open [Hackathon demo](http://localhost:5173/?demo) or use the dashboard button. 
 3. Press **Change pump sites**. Use **Clear all**, then select up to four streets on the maps or search for a location such as Sanpada. The first selected street receives the highest-capacity pump. Tap a site again to remove it. **Auto-pick** selects the deepest streets in the current no-pump frame.
 4. Leave **Start pumps** set to **From the start** for an immediate comparison. Try 90 minutes to illustrate delayed intervention. The maps match up to the deployment time and diverge as water is removed in subsequent five-minute steps. Press **Apply plan** and resume playback, or **Cancel** to restore the prior plan.
 
+**Watch pumps drain the streets** replays the current sites from minute 75 with pump activation at minute 90. Compare the widening pools on the left with the receding water on the right. White currents show junction overflow. Green currents and contracting rings indicate pump intake. The readouts show the largest street transfer on the left and litres removed on the right during the last completed five-minute interval.
+
+Each street has 25 simulated sections. Water collects in illustrative low spots, enters at shared junctions and recedes toward pump intakes. The sections preserve the street model’s total water volume at each step. Animated widths are exaggerated for visibility and do not represent surveyed flood boundaries.
+
 The demo bundles the original 24 Vashi segments plus 12 illustrative links around Sanpada, Turbhe and nearby sectors. Map tiles need internet access. The street network and calculations work without the weather API or database. The demo does not write reports, alerts or dispatches. The model uses equal 350 m² pooling areas, elevation-based catchment factors and simplified overflow at shared junctions. Each pump drains its own site and adjacent segments. The results are uncalibrated and unsuitable for operational planning.
 
-Run `node --test src/demo/storm.test.js` from `frontend` to verify the simulation. Run `python export_demo.py` from `backend` to refresh the bundled street graph after seed changes.
+Run `node --test src/demo/storm.test.js src/demo/water.test.js` from `frontend` to verify the simulation. Run `python export_demo.py` from `backend` to refresh the bundled street graph after seed changes.
 
 ## Vashi demo walkthrough
 

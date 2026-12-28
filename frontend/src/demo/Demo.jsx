@@ -22,6 +22,7 @@ import {
   deepestSites,
   pumpRates,
   defaultSites,
+  DECISION,
   OPENING,
   END,
   FLOOD_CM,
@@ -239,9 +240,8 @@ export default function Demo() {
   function showDrainage() {
     clearFocus();
     setSaved(null);
-    setSites(preset);
-    deploy(18);
-    seek(15);
+    deploy(DECISION);
+    seek(DECISION - 3);
     play(true);
   }
   function clearFocus() {
@@ -308,6 +308,10 @@ export default function Demo() {
   const focus = selected ?? crossings[0]?.i ?? ranked[0].i;
   const filtered = ranked.filter(({ road }) =>
     road.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const spill = base.transfers.reduce(
+    (top, flow) => (!top || flow.amount > top.amount ? flow : top),
+    null,
   );
   const difference = base.flooded - actual.flooded;
   const startLabel =
@@ -380,6 +384,18 @@ export default function Demo() {
                 </section>
               );
             })}
+          </div>
+          <div className="flow-note">
+            <div>
+              <b>Largest overflow · left</b>
+              {spill
+                ? roads[spill.from].name + " → " + roads[spill.to].name
+                : "No overflow between streets"}
+            </div>
+            <div>
+              <b>Pumped in last 5 min · right</b>
+              {actual.pumpedLitres.toLocaleString("en-IN")} L
+            </div>
           </div>
           <div className="depth-key">
             <span>

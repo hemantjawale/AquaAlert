@@ -44,6 +44,12 @@ test("pump intakes activate after deployment and shrink the wet footprint", () =
   const unpumped = simulate(roads);
   assert.ok(pumped.slice(0, DECISION + 1).every((f) => !f.withdrawals.length));
   assert.ok(pumped[DECISION + 1].withdrawals.length > 0);
+  for (const f of pumped) {
+    const capacity = f.pumps.reduce((sum, p) => sum + p.rate * 5, 0);
+    assert.ok(f.pumpedLitres >= 0 && f.pumpedLitres <= capacity);
+  }
+  assert.equal(pumped[DECISION].pumpedLitres, 0);
+  assert.ok(pumped[DECISION + 1].pumpedLitres > 0);
   const wet = (frames) =>
     waterProfiles(roads, frames)
       .at(-1)

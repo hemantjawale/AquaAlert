@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   MapPin,
   PanelLeft,
+  Maximize,
+  Minimize,
   Play,
   Pause,
   RotateCcw,
@@ -223,6 +225,31 @@ export default function Demo() {
   const [end, setEnd] = useState(END);
   const [drainStart, setDrainStart] = useState(null);
   const [expanded, expand] = useState(true);
+  const stage = useRef(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [screenError, setScreenError] = useState(false);
+  useEffect(() => {
+    function syncFullscreen() {
+      setFullscreen(document.fullscreenElement === stage.current);
+      setScreenError(false);
+    }
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () =>
+      document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+  async function toggleFullscreen() {
+    setScreenError(false);
+    try {
+      if (document.fullscreenElement === stage.current) {
+        await document.exitFullscreen();
+      } else {
+        expand(true);
+        await stage.current.requestFullscreen();
+      }
+    } catch {
+      setScreenError(true);
+    }
+  }
   const [playing, play] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [deployed, deploy] = useState(0);
@@ -326,7 +353,7 @@ export default function Demo() {
     select(null);
     search("");
     setLimit(false);
-    panel.current.scrollTop = 0;
+    panel.current?.scrollTo(0, 0);
   }
   function restart() {
     clearFocus();
@@ -353,7 +380,7 @@ export default function Demo() {
   function choose(i) {
     if (!editing) {
       select(selected === i ? null : i);
-      panel.current.scrollTop = 0;
+      panel.current?.scrollTo(0, 0);
       return;
     }
     setLimit(false);
@@ -361,7 +388,7 @@ export default function Demo() {
     else if (sites.length < pumpRates.length) setSites([...sites, i]);
     else {
       setLimit(true);
-      panel.current.scrollTop = 0;
+      panel.current?.scrollTo(0, 0);
     }
   }
   function editPlan() {
@@ -488,7 +515,7 @@ export default function Demo() {
     </div>
   );
   return (
-    <main className={expanded ? "demo expanded" : "demo"}>
+    <main ref={stage} className={expanded ? "demo expanded" : "demo"}>
       <header>
         <Brand />
         <div className="location">
@@ -505,10 +532,29 @@ export default function Demo() {
           <PanelLeft size={16} />
           {expanded ? "Show details" : "Expand maps"}
         </button>
-        <a href="./">
+        <button
+          className="expand present"
+          onClick={toggleFullscreen}
+          aria-label="Fullscreen"
+          title="Fullscreen"
+        >
+          <Maximize size={16} /> Fullscreen
+        </button>
+        <a href="./" aria-label="Dashboard">
           <ArrowLeft size={17} /> Dashboard
         </a>
       </header>
+      {screenError && (
+        <button
+          className="screen-error"
+          role="alert"
+          onClick={() => setScreenError(false)}
+        >
+          Browser fullscreen unavailable.{" "}
+          {fullscreen ? "Press Esc to exit." : "Using the full window."}{" "}
+          <X size={14} />
+        </button>
+      )}
       <div className="demo-grid">
         {expanded && editing ? (
           <div className="quick-plan">
@@ -699,139 +745,142 @@ export default function Demo() {
             </div>
           )}
         </section>
-        <aside ref={panel}>
-          {selected !== null && !editing && (
-            <div className="chosen">
-              <button
-                aria-label="Clear street selection"
-                onClick={() => select(null)}
-              >
-                <X size={16} />
-              </button>
-              <b>{roads[selected].name}</b>
-              <p>
-                Without {base.depth[selected].toFixed(1)} cm · With{" "}
-                {actual.depth[selected].toFixed(1)} cm
-              </p>
-            </div>
-          )}
-          <h2>{editing ? "Choose pump sites" : "Pump impact"}</h2>
-          {!editing && (
-            <div className="impact-summary">
-              <div>
-                <strong>{Math.max(0, difference)}</strong>Fewer flooded streets
-              </div>
-              <div>
-                <strong>{(base.mean - actual.mean).toFixed(1)} cm</strong>Lower
-                avg. depth
-              </div>
-            </div>
-          )}
-          <p className="cue" role="status">
-            {editing
-              ? limit
-                ? "All four pumps are assigned. Remove one or clear the list first."
-                : "Tap a street to add or remove a pump. The right map updates instantly."
-              : draining
-                ? "Adjust rainfall while pumps run. Water can still rise if rain exceeds drainage."
-                : guidance}
-          </p>
-          {editing ? (
-            <>{planControls}</>
-          ) : (
-            <>
-              {pumpActions}
-              {draining && (
-                <p className="drain-status" role="status">
-                  Average depth with pumps
-                  <br />
-                  <strong>
-                    {frames[drainStart].mean.toFixed(1)} cm →{" "}
-                    {actual.mean.toFixed(1)} cm
-                  </strong>
+        {!expanded && (
+          <aside ref={panel}>
+            {selected !== null && !editing && (
+              <div className="chosen">
+                <button
+                  aria-label="Clear street selection"
+                  onClick={() => select(null)}
+                >
+                  <X size={16} />
+                </button>
+                <b>{roads[selected].name}</b>
+                <p>
+                  Without {base.depth[selected].toFixed(1)} cm · With{" "}
+                  {actual.depth[selected].toFixed(1)} cm
                 </p>
-              )}
-              <h3>
-                {sites.length} {sites.length === 1 ? "pump" : "pumps"}{" "}
-                {startLabel}
-              </h3>
-            </>
-          )}
-          <div className="assignments">
-            {sites.map((site, k) => (
+              </div>
+            )}
+            <h2>{editing ? "Choose pump sites" : "Pump impact"}</h2>
+            {!editing && (
+              <div className="impact-summary">
+                <div>
+                  <strong>{Math.max(0, difference)}</strong>Fewer flooded
+                  streets
+                </div>
+                <div>
+                  <strong>{(base.mean - actual.mean).toFixed(1)} cm</strong>
+                  Lower avg. depth
+                </div>
+              </div>
+            )}
+            <p className="cue" role="status">
+              {editing
+                ? limit
+                  ? "All four pumps are assigned. Remove one or clear the list first."
+                  : "Tap a street to add or remove a pump. The right map updates instantly."
+                : draining
+                  ? "Adjust rainfall while pumps run. Water can still rise if rain exceeds drainage."
+                  : guidance}
+            </p>
+            {editing ? (
+              <>{planControls}</>
+            ) : (
+              <>
+                {pumpActions}
+                {draining && (
+                  <p className="drain-status" role="status">
+                    Average depth with pumps
+                    <br />
+                    <strong>
+                      {frames[drainStart].mean.toFixed(1)} cm →{" "}
+                      {actual.mean.toFixed(1)} cm
+                    </strong>
+                  </p>
+                )}
+                <h3>
+                  {sites.length} {sites.length === 1 ? "pump" : "pumps"}{" "}
+                  {startLabel}
+                </h3>
+              </>
+            )}
+            <div className="assignments">
+              {sites.map((site, k) => (
+                <button
+                  key={site}
+                  onClick={() => choose(site)}
+                  aria-label={
+                    (editing ? "Remove " : "Inspect ") + roads[site].name
+                  }
+                >
+                  <b>P{k + 1}</b>
+                  <span>{roads[site].name}</span>
+                  <small>{pumpRates[k].toLocaleString("en-IN")} L/min</small>
+                  {editing && <X size={14} />}
+                </button>
+              ))}
+            </div>
+            {editing ? (
+              applyControls
+            ) : (
+              <>
+                <h3>Mean water depth</h3>
+                <div className="chart-key">
+                  <span>Without pumps</span>
+                  <span>With pumps</span>
+                </div>
+                <DepthChart {...{ frames, tick, deployed, baseline }} />
+                <div className="chart-axis">
+                  <span>0 min</span>
+                  <span>{end * 2.5} min</span>
+                  <span>{end * 5} min</span>
+                </div>
+                {selected === null && (
+                  <>
+                    <h3>
+                      {crossings.length ? "Crossing 10 cm" : "Deepest street"}
+                    </h3>
+                    <p className="focus">{roads[focus].name}</p>
+                    <p className="depth-pair">
+                      Without {base.depth[focus].toFixed(1)} cm · With{" "}
+                      {actual.depth[focus].toFixed(1)} cm
+                    </p>
+                  </>
+                )}
+              </>
+            )}
+            <input
+              className="street-search"
+              type="search"
+              aria-label="Search streets"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              placeholder={"Search " + roads.length + " streets"}
+            />
+            {!filtered.length && <p>No matching streets.</p>}
+            {filtered.map(({ road, i, d, change }) => (
               <button
-                key={site}
-                onClick={() => choose(site)}
-                aria-label={
-                  (editing ? "Remove " : "Inspect ") + roads[site].name
-                }
+                className="demo-road"
+                key={road.id}
+                aria-pressed={editing ? sites.includes(i) : selected === i}
+                onClick={() => choose(i)}
               >
-                <b>P{k + 1}</b>
-                <span>{roads[site].name}</span>
-                <small>{pumpRates[k].toLocaleString("en-IN")} L/min</small>
-                {editing && <X size={14} />}
+                <span>
+                  {editing &&
+                    (sites.includes(i)
+                      ? "P" + (sites.indexOf(i) + 1) + " · "
+                      : "+ ")}
+                  {road.name}
+                </span>
+                <b style={{ color: color(d) }}>
+                  {change > 0.05 ? "↑" : change < -0.05 ? "↓" : "·"}{" "}
+                  {d.toFixed(1)} cm
+                </b>
               </button>
             ))}
-          </div>
-          {editing ? (
-            applyControls
-          ) : (
-            <>
-              <h3>Mean water depth</h3>
-              <div className="chart-key">
-                <span>Without pumps</span>
-                <span>With pumps</span>
-              </div>
-              <DepthChart {...{ frames, tick, deployed, baseline }} />
-              <div className="chart-axis">
-                <span>0 min</span>
-                <span>{end * 2.5} min</span>
-                <span>{end * 5} min</span>
-              </div>
-              {selected === null && (
-                <>
-                  <h3>
-                    {crossings.length ? "Crossing 10 cm" : "Deepest street"}
-                  </h3>
-                  <p className="focus">{roads[focus].name}</p>
-                  <p className="depth-pair">
-                    Without {base.depth[focus].toFixed(1)} cm · With{" "}
-                    {actual.depth[focus].toFixed(1)} cm
-                  </p>
-                </>
-              )}
-            </>
-          )}
-          <input
-            className="street-search"
-            type="search"
-            aria-label="Search streets"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-            placeholder={"Search " + roads.length + " streets"}
-          />
-          {!filtered.length && <p>No matching streets.</p>}
-          {filtered.map(({ road, i, d, change }) => (
-            <button
-              className="demo-road"
-              key={road.id}
-              aria-pressed={editing ? sites.includes(i) : selected === i}
-              onClick={() => choose(i)}
-            >
-              <span>
-                {editing &&
-                  (sites.includes(i)
-                    ? "P" + (sites.indexOf(i) + 1) + " · "
-                    : "+ ")}
-                {road.name}
-              </span>
-              <b style={{ color: color(d) }}>
-                {change > 0.05 ? "↑" : change < -0.05 ? "↓" : "·"}{" "}
-                {d.toFixed(1)} cm
-              </b>
-            </button>
-          ))}
-        </aside>
+          </aside>
+        )}
       </div>
       <footer>
         <button className="run" disabled={editing} onClick={togglePlayback}>
@@ -871,6 +920,15 @@ export default function Demo() {
             </option>
           ))}
         </select>
+        {fullscreen && (
+          <button
+            onClick={toggleFullscreen}
+            aria-label="Exit fullscreen"
+            title="Exit fullscreen (Esc)"
+          >
+            <Minimize size={17} />
+          </button>
+        )}
       </footer>
       <p className="demo-note">
         {finished

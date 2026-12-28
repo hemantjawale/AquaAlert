@@ -720,7 +720,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.demo.expanded aside,
 .demo.expanded .flow-note,
 .demo.expanded .demo-note {
   display: none;
@@ -934,5 +933,49 @@
   }
   .expanded .scenario-name {
     font-size: 12px;
+  }
+}
+
+.demo header .present {
+  margin-left: 0;
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+.demo header .present:hover {
+  background: #1545c3;
+}
+.demo:fullscreen header {
+  display: none;
+}
+.demo:fullscreen {
+  padding-top: 8px;
+}
+.demo .screen-error {
+  align-self: center;
+  font-size: 13px;
+  color: #a03912;
+}
+@media (min-width: 901px) {
+  .demo.expanded .demo-stats,
+  .quick-plan {
+    min-height: 60px;
+  }
+  .quick-plan select {
+    padding-block: 8px;
+  }
+}
+@media (max-width: 520px) {
+  .demo header a {
+    font-size: 0;
+    gap: 0;
+  }
+  .demo header {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .demo:fullscreen footer button,
+  .demo:fullscreen footer select {
+    padding-inline: 6px;
   }
 }

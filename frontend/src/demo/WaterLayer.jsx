@@ -117,7 +117,7 @@ function pointAt(line, k) {
 
 // Tracers follow recorded transfers through the shared endpoint, then
 // continue down the receiving road. Pump currents run toward the intake.
-function currents(ctx, lines, frame, time) {
+function currents(ctx, lines, frame, time, intakes) {
   ctx.lineCap = "round";
   function streak(from, to, node, amount, pumping) {
     if (amount < 0.035) return;
@@ -144,11 +144,11 @@ function currents(ctx, lines, frame, time) {
     streak(from, to, node, amount, false),
   );
   frame.withdrawals.forEach(({ from, site, amount }) => {
-    if (from === site) return;
+    if (from === site || !intakes.includes(site)) return;
     const node = roads[from].nodes.find((n) => roads[site].nodes.includes(n));
     streak(from, site, node, amount, true);
   });
-  for (const { site } of frame.pumps) {
+  for (const site of intakes) {
     if (!frame.withdrawals.some((w) => w.site === site)) continue;
     const p = lines[site][last / 2];
     const f = time % 1;
@@ -162,15 +162,24 @@ function currents(ctx, lines, frame, time) {
   ctx.globalAlpha = 1;
 }
 
-export default function WaterLayer({ frames, clock, tick, playing, rain }) {
+export default function WaterLayer({
+  frames,
+  clock,
+  tick,
+  playing,
+  rain,
+  intakes,
+}) {
   const map = useMap();
   const profiles = useMemo(() => waterProfiles(roads, frames), [frames]);
   const draw = useRef(null);
   const intensity = useRef(rain);
+  const activeSites = useRef(intakes);
   useEffect(() => {
+    activeSites.current = intakes;
     intensity.current = rain;
     draw.current?.();
-  }, [rain]);
+  }, [rain, intakes]);
   useEffect(() => {
     const canvas = L.DomUtil.create(
       "canvas",
@@ -211,7 +220,13 @@ export default function WaterLayer({ frames, clock, tick, playing, rain }) {
         scale,
         frames[next],
       );
-      currents(ctx, lines, frames[time === i ? i : next], time);
+      currents(
+        ctx,
+        lines,
+        frames[time === i ? i : next],
+        time,
+        activeSites.current,
+      );
       drawRain(ctx, buffer.field, clock.current.sky, intensity.current);
     };
     map.on("move resize zoomend", layout);

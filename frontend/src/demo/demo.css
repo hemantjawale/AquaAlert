@@ -979,3 +979,52 @@
     padding-inline: 6px;
   }
 }
+
+.demo .live-pumps {
+  width: 100%;
+  color: #1545c3;
+  cursor: pointer;
+}
+.quick-actions .live-pumps {
+  width: 164px;
+}
+.demo .schedule-plan {
+  margin: 12px auto;
+  font-size: 12px;
+  color: var(--soft);
+}
+.scenario {
+  position: relative;
+}
+.live-hint {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  pointer-events: none;
+  background: #10213ce8;
+  color: white;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  width: max-content;
+  max-width: 95%;
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .quick-actions .live-pumps {
+    width: 50%;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .live-hint {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+}
+
+.demo path.leaflet-interactive:focus:not(:focus-visible) {
+  outline: none;
+}

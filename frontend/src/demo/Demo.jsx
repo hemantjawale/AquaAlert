@@ -24,6 +24,8 @@ import roads from "./streets.json";
 import {
   simulate,
   changeRain,
+  changePumps,
+  togglePump,
   manualRate,
   rainAt,
   MAX_RAIN,
@@ -97,12 +99,11 @@ function StormMap({
   selected,
   select,
   sync,
-  preview = [],
+  markers = [],
+  preview = false,
+  live = false,
 }) {
   const frame = frames[tick];
-  const markers = preview.length
-    ? preview.map((site) => ({ site }))
-    : frame.pumps;
   return (
     <MapContainer bounds={bounds} zoomSnap={0.05} scrollWheelZoom={false}>
       <FitWard sync={sync} />
@@ -110,7 +111,10 @@ function StormMap({
         attribution="&copy; OpenStreetMap contributors"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <WaterLayer {...{ frames, tick, clock, playing, rain }} />
+      <WaterLayer
+        {...{ frames, tick, clock, playing, rain }}
+        intakes={preview ? [] : markers}
+      />
       {roads.map((s, i) => (
         <Polyline
           key={s.id}
@@ -118,17 +122,30 @@ function StormMap({
           pathOptions={{
             color: selected === i ? "#fff6a3" : "#b9d4e2",
             weight: 13,
-            opacity: selected === i ? 0.6 : 0.12,
+            opacity: selected === i ? 0.24 : 0.12,
             dashArray: selected === i ? "5 5" : null,
           }}
           eventHandlers={{ click: () => select(i) }}
         >
           <Tooltip sticky>
             {s.name} · {frame.depth[i].toFixed(1)} cm
+            {live && (
+              <>
+                <br />
+                {!preview && markers.includes(i)
+                  ? "Click to remove pump"
+                  : !preview &&
+                      markers.filter((site) => site !== null).length ===
+                        pumpRates.length
+                    ? "Remove a pump first"
+                    : "Click to deploy pump"}
+              </>
+            )}
           </Tooltip>
         </Polyline>
       ))}
-      {markers.map(({ site }, i) => {
+      {markers.map((site, i) => {
+        if (site === null) return null;
         const line = roads[site].coordinates;
         const mid =
           line.length === 2
@@ -144,8 +161,8 @@ function StormMap({
             radius={10}
             pathOptions={{
               color: "#fff",
-              fillColor: preview.length ? "#334155" : "#0077d1",
-              dashArray: preview.length ? "3 3" : undefined,
+              fillColor: preview ? "#334155" : "#0077d1",
+              dashArray: preview ? "3 3" : undefined,
               fillOpacity: 1,
               weight: 2,
             }}
@@ -215,12 +232,14 @@ function DepthChart({ frames, tick, deployed, baseline }) {
 }
 
 export default function Demo() {
-  const [tick, setTick] = useState(OPENING);
+  const [displayTime, setDisplayTime] = useState(OPENING);
+  const tick = Math.floor(displayTime);
+  const [pumpTrack, setPumpTrack] = useState([]);
   const clock = useRef({ position: OPENING, sky: 0 });
   function seek(t) {
     clock.current.position = t;
     clock.current.sky = t * 1.2;
-    setTick(t);
+    setDisplayTime(t);
   }
   const [end, setEnd] = useState(END);
   const [drainStart, setDrainStart] = useState(null);
@@ -300,13 +319,17 @@ export default function Demo() {
   const frames = useMemo(
     () =>
       sites.length
-        ? simulate(roads, deployed, sites, rainTrack, end)
+        ? simulate(roads, deployed, sites, rainTrack, end, pumpTrack)
         : baseline,
-    [deployed, sites, rainTrack, baseline, end],
+    [deployed, sites, rainTrack, baseline, end, pumpTrack],
   );
   const actual = frames[tick],
     base = baseline[tick];
-  const active = actual.pumps.length > 0;
+  const livePlan = pumpTrack.findLast((event) => event.time <= displayTime);
+  const slots = livePlan?.slots ?? sites;
+  const assigned = slots.filter((site) => site !== null).length;
+  const scheduled = !livePlan && tick < deployed;
+  const active = !scheduled && assigned > 0;
   const frame = actual;
   const finished = tick === end;
   const draining = drainStart !== null && tick >= drainStart;
@@ -320,19 +343,24 @@ export default function Demo() {
       previous = now;
       // Accelerate scenario time independently of the apparent fall speed.
       clock.current.sky += elapsed / 1000;
-      const prior = Math.floor(clock.current.position);
+      const prior = clock.current.position;
       clock.current.position = Math.min(
         end,
         clock.current.position + (elapsed * speed) / 1200,
       );
-      if (Math.floor(clock.current.position) !== prior)
-        setTick(Math.floor(clock.current.position));
+      if (
+        Math.floor(clock.current.position) !== Math.floor(prior) ||
+        pumpTrack.some(
+          (event) => event.time > prior && event.time <= clock.current.position,
+        )
+      )
+        setDisplayTime(clock.current.position);
       if (clock.current.position >= end) play(false);
       else id = requestAnimationFrame(advance);
     }
     id = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(id);
-  }, [speed, playing, end]);
+  }, [speed, playing, end, pumpTrack]);
   function showDrainage() {
     clearFocus();
     setSaved(null);
@@ -346,7 +374,7 @@ export default function Demo() {
     commitRain();
     setDrainStart(plan.start);
     setEnd(plan.end);
-    deploy(plan.deployed);
+    if (!livePlan) deploy(plan.deployed);
     play(true);
   }
   function clearFocus() {
@@ -365,25 +393,46 @@ export default function Demo() {
     play(false);
     deploy(0);
     setSites(preset);
+    setPumpTrack([]);
     setSaved(null);
     sync.current.maps.values().next().value?.fitBounds(bounds, wardFit);
   }
   function togglePlayback() {
     if (finished)
       seek(
-        rainTrack.length
-          ? Math.min(OPENING, Math.floor(rainTrack[0].time))
-          : OPENING,
+        Math.floor(
+          Math.min(
+            OPENING,
+            rainTrack[0]?.time ?? OPENING,
+            pumpTrack[0]?.time ?? OPENING,
+          ),
+        ),
       );
     play(!playing);
   }
+  function updatePumps(next, site = null) {
+    const now = clock.current.position;
+    if (now >= end) return;
+    if (next === slots) {
+      setLimit(true);
+      return;
+    }
+    clearFocus();
+    select(site);
+    setDisplayTime(now);
+    setPumpTrack((track) => changePumps(track, now, next));
+    if (!next.some((i) => i !== null)) setDrainStart(null);
+  }
+  function toggleSite(i) {
+    updatePumps(togglePump(scheduled ? [] : slots, i), i);
+  }
   function choose(i) {
+    setLimit(false);
     if (!editing) {
       select(selected === i ? null : i);
       panel.current?.scrollTo(0, 0);
       return;
     }
-    setLimit(false);
     if (sites.includes(i)) setSites(sites.filter((site) => site !== i));
     else if (sites.length < pumpRates.length) setSites([...sites, i]);
     else {
@@ -394,10 +443,13 @@ export default function Demo() {
   function editPlan() {
     play(false);
     clearFocus();
-    setSaved({ sites, deployed });
+    setSaved({ sites, deployed, pumpTrack });
+    setPumpTrack([]);
+    setSites(slots.filter((site) => site !== null));
   }
   function closePlan(cancel) {
     if (cancel) {
+      setPumpTrack(saved.pumpTrack);
       setSites(saved.sites);
       deploy(saved.deployed);
     }
@@ -426,15 +478,20 @@ export default function Demo() {
     null,
   );
   const difference = base.flooded - actual.flooded;
-  const startLabel =
-    deployed === 0 ? "from the start" : "from minute " + deployed * 5;
-  const guidance = !sites.length
-    ? "Select streets to see a pump plan."
-    : tick < deployed
-      ? "Both maps match until pumps start at minute " + deployed * 5 + "."
-      : tick === deployed
-        ? "Pumps just started. Play to see water levels change."
-        : "Same rain on both maps. Pumps run only on the right.";
+  const startLabel = livePlan
+    ? "assigned live"
+    : deployed === 0
+      ? "from the start"
+      : "from minute " + deployed * 5;
+  const guidance = livePlan
+    ? "Click a street on the right map to deploy a pump. Click a pump to remove it."
+    : !sites.length
+      ? "Select streets to see a pump plan."
+      : tick < deployed
+        ? "Both maps match until pumps start at minute " + deployed * 5 + "."
+        : tick === deployed
+          ? "Pumps just started. Play to see water levels change."
+          : "Same rain on both maps. Pumps run only on the right.";
   const planControls = (
     <>
       {" "}
@@ -478,13 +535,37 @@ export default function Demo() {
   const pumpActions = (
     <>
       {" "}
-      <button className="deploy" onClick={editPlan}>
-        <Droplets size={17} />
-        Change pump sites
-      </button>
+      <select
+        className="live-pumps"
+        aria-label="Live pump controls"
+        value=""
+        disabled={finished}
+        onChange={(event) => {
+          const value = event.target.value;
+          if (value === "clear") updatePumps([]);
+          else if (value === "auto") updatePumps(deepestSites(actual.depth));
+          else toggleSite(Number(value));
+        }}
+      >
+        <option value="" disabled>
+          Live pumps · {active ? assigned : 0}/{pumpRates.length}
+        </option>
+        <option value="clear" disabled={!assigned}>
+          Remove all pumps
+        </option>
+        <option value="auto">Deploy to deepest streets</option>
+        {roads.map((road, i) => (
+          <option key={road.id} value={i}>
+            {active && slots.includes(i)
+              ? "Remove P" + (slots.indexOf(i) + 1)
+              : "Deploy"}{" "}
+            · {road.name}
+          </option>
+        ))}
+      </select>
       <button
         className="drain-demo"
-        disabled={(dry && rain === 0) || (draining && playing)}
+        disabled={!assigned || (dry && rain === 0) || (draining && playing)}
         onClick={() => {
           if (draining && !finished) play(true);
           else showDrainage();
@@ -644,8 +725,8 @@ export default function Demo() {
                       <span>
                         {index
                           ? active
-                            ? actual.pumps.length + " active"
-                            : sites.length
+                            ? assigned + " active"
+                            : scheduled
                               ? "Start at " + deployed * 5 + " min"
                               : "No sites"
                           : "Baseline"}
@@ -672,6 +753,15 @@ export default function Demo() {
                       </em>
                     </div>
                   </div>
+                  {index === 1 && !editing && !finished && (
+                    <div className="live-hint">
+                      {active && assigned === pumpRates.length
+                        ? "All pumps in use · Click a pump to free it"
+                        : active
+                          ? "Click street to deploy · Click pump to remove"
+                          : "Click a street to deploy a pump now"}
+                    </div>
+                  )}
                   <StormMap
                     frames={series}
                     playing={playing}
@@ -680,8 +770,12 @@ export default function Demo() {
                     tick={tick}
                     sync={sync}
                     selected={selected}
-                    select={choose}
-                    preview={index && !active ? sites : []}
+                    select={
+                      index && !editing && !finished ? toggleSite : choose
+                    }
+                    live={Boolean(index && !editing && !finished)}
+                    markers={index ? slots : []}
+                    preview={scheduled}
                   />
                 </section>
               );
@@ -707,8 +801,16 @@ export default function Demo() {
                 ) : (
                   "Paused · Click a street on either map to add or remove a pump."
                 )
+              ) : limit ? (
+                <button onClick={() => setLimit(false)}>
+                  All four pumps are in use. Click a pump on the right to free
+                  it. <X size={14} />
+                </button>
               ) : selected !== null ? (
                 <button onClick={() => select(null)}>
+                  {active && slots.includes(selected)
+                    ? "P" + (slots.indexOf(selected) + 1) + " · "
+                    : ""}
                   {roads[selected].name} · Without{" "}
                   {base.depth[selected].toFixed(1)} cm · With{" "}
                   {actual.depth[selected].toFixed(1)} cm <X size={14} />
@@ -779,16 +881,21 @@ export default function Demo() {
               {editing
                 ? limit
                   ? "All four pumps are assigned. Remove one or clear the list first."
-                  : "Tap a street to add or remove a pump. The right map updates instantly."
-                : draining
-                  ? "Adjust rainfall while pumps run. Water can still rise if rain exceeds drainage."
-                  : guidance}
+                  : "Applying a starting plan replaces live changes. Cancel to keep them."
+                : limit
+                  ? "All pumps in use. Click a pump on the right to free it."
+                  : draining
+                    ? "Adjust rainfall while pumps run. Water can still rise if rain exceeds drainage."
+                    : guidance}
             </p>
             {editing ? (
               <>{planControls}</>
             ) : (
               <>
                 {pumpActions}
+                <button className="schedule-plan" onClick={editPlan}>
+                  <Droplets size={16} /> Edit starting plan (pauses)
+                </button>
                 {draining && (
                   <p className="drain-status" role="status">
                     Average depth with pumps
@@ -800,26 +907,30 @@ export default function Demo() {
                   </p>
                 )}
                 <h3>
-                  {sites.length} {sites.length === 1 ? "pump" : "pumps"}{" "}
-                  {startLabel}
+                  {assigned} {assigned === 1 ? "pump" : "pumps"} {startLabel}
                 </h3>
               </>
             )}
             <div className="assignments">
-              {sites.map((site, k) => (
-                <button
-                  key={site}
-                  onClick={() => choose(site)}
-                  aria-label={
-                    (editing ? "Remove " : "Inspect ") + roads[site].name
-                  }
-                >
-                  <b>P{k + 1}</b>
-                  <span>{roads[site].name}</span>
-                  <small>{pumpRates[k].toLocaleString("en-IN")} L/min</small>
-                  {editing && <X size={14} />}
-                </button>
-              ))}
+              {slots.map(
+                (site, k) =>
+                  site !== null && (
+                    <button
+                      key={site}
+                      onClick={() => choose(site)}
+                      aria-label={
+                        (editing ? "Remove " : "Inspect ") + roads[site].name
+                      }
+                    >
+                      <b>P{k + 1}</b>
+                      <span>{roads[site].name}</span>
+                      <small>
+                        {pumpRates[k].toLocaleString("en-IN")} L/min
+                      </small>
+                      {editing && <X size={14} />}
+                    </button>
+                  ),
+              )}
             </div>
             {editing ? (
               applyControls
@@ -830,7 +941,12 @@ export default function Demo() {
                   <span>Without pumps</span>
                   <span>With pumps</span>
                 </div>
-                <DepthChart {...{ frames, tick, deployed, baseline }} />
+                <DepthChart
+                  frames={frames}
+                  tick={tick}
+                  baseline={baseline}
+                  deployed={Math.min(deployed, pumpTrack[0]?.time ?? deployed)}
+                />
                 <div className="chart-axis">
                   <span>0 min</span>
                   <span>{end * 2.5} min</span>
@@ -903,6 +1019,7 @@ export default function Demo() {
           value={tick}
           onChange={(e) => {
             play(false);
+            setLimit(false);
             seek(+e.target.value);
           }}
         />

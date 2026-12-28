@@ -54,6 +54,8 @@ export function simulate(roads, deployAt = null, sites = null) {
     );
     // Exchange overflow simultaneously across shared junctions. Lower streets
     // receive a larger share. Never transfer more than the source can supply.
+    const transfers = [];
+    const withdrawals = [];
     const inflow = roads.map(() => 0);
     depth = water
       .map((d, i) => {
@@ -65,7 +67,11 @@ export function simulate(roads, deployAt = null, sites = null) {
         if (!sum) return d;
         const spill = Math.min(Math.max(0, d - 6) * 0.19, sum * 0.28);
         links.forEach((j, k) => {
-          inflow[j] += (spill * weights[k]) / sum;
+          const amount = (spill * weights[k]) / sum;
+          if (amount <= 0) return;
+          const node = roads[i].nodes.find((n) => roads[j].nodes.includes(n));
+          transfers.push({ from: i, to: j, node, amount });
+          inflow[j] += amount;
         });
         return d - spill;
       })
@@ -78,6 +84,8 @@ export function simulate(roads, deployAt = null, sites = null) {
       if (!total) continue;
       const fraction = Math.min(1, (rate * 5) / (10 * basinArea * total));
       group.forEach((j) => {
+        const amount = depth[j] * fraction;
+        if (amount > 0) withdrawals.push({ from: j, site, amount });
         depth[j] *= 1 - fraction;
       });
     }
@@ -92,6 +100,8 @@ export function simulate(roads, deployAt = null, sites = null) {
       rain,
       pumps,
       inflow,
+      transfers,
+      withdrawals,
       depth: [...depth],
       flooded: depth.filter((d) => d >= FLOOD_CM).length,
       mean: depth.reduce((a, b) => a + b, 0) / roads.length,

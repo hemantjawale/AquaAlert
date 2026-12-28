@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { changeRain, manualRate, rainAt } from "./storm.js";
+import { changeRain, manualRate, rainAt, startDrainage } from "./storm.js";
 import { readFileSync } from "node:fs";
 import { defaultSites, OPENING, simulate, DECISION, END } from "./storm.js";
 
@@ -124,8 +124,6 @@ test("partial intervals, rewinding and restoring automatic rain preserve the cor
     assert.throws(() => changeRain([], 5, n), RangeError);
 });
 
-import { startDrainage } from "./storm.js";
-
 test("drainage preserves current pooled water and starts scheduled pumps immediately", () => {
   for (const deployment of [0, 18]) {
     const sites = defaultSites(streets);
@@ -138,9 +136,10 @@ test("drainage preserves current pooled water and starts scheduled pumps immedia
       after[10].pumps.map((p) => p.site),
       sites,
     );
-    assert.equal(after[11].rain, 0);
-    assert.ok(after[11].mean < before[10].mean);
-    assert.ok(after[16].mean < after[11].mean);
+    assert.equal(after[11].rain, 120);
+    const noPumps = simulate(streets, null, null, rain);
+    assert.ok(after[11].mean < noPumps[11].mean);
+    assert.ok(after[16].mean < noPumps[16].mean);
     assert.ok(after[11].pumpedLitres > 0);
   }
 });
@@ -151,4 +150,43 @@ test("drainage at the end extends playback without replacing the last frame", ()
   const after = simulate(streets, plan.deployed, sites, plan.track, plan.end);
   assert.deepEqual(after.slice(0, END + 1), simulate(streets, 0, sites));
   assert.ok(after.at(-1).mean < after[END].mean);
+});
+
+test("pumps lower depth in light rain and slow the rise in a downpour", () => {
+  for (const rate of [0, 15, 45, 90, 120, 150]) {
+    const rain = changeRain([], OPENING, rate);
+    const plan = startDrainage(rain, OPENING, DECISION);
+    const left = simulate(streets, null, null, rain);
+    const right = simulate(
+      streets,
+      plan.deployed,
+      defaultSites(streets),
+      plan.track,
+    );
+    assert.deepEqual(
+      left.map((f) => f.rain),
+      right.map((f) => f.rain),
+    );
+    assert.deepEqual(left[OPENING].depth, right[OPENING].depth);
+    const next = right[OPENING + 1];
+    assert.ok(next.pumpedLitres > 0);
+    const rise = next.mean - right[OPENING].mean;
+    assert.ok(rise < left[OPENING + 1].mean - left[OPENING].mean);
+    if (rate <= 15) assert.ok(rise < 0);
+    if (rate >= 120) assert.ok(rise > 0);
+  }
+});
+
+test("starting pumps preserves the automatic storm and future intensity changes", () => {
+  const track = changeRain([], 14.5, 45);
+  const plan = startDrainage(track, 10.25, 18);
+  const run = simulate(
+    streets,
+    plan.deployed,
+    defaultSites(streets),
+    plan.track,
+  );
+  assert.equal(run[11].rain, rainAt(11));
+  assert.equal(run[15].rain, 67.5);
+  assert.equal(run[16].rain, 45);
 });

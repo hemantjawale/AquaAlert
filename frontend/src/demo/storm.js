@@ -163,7 +163,8 @@ export function startDrainage(track, time, deployed, end = END) {
   const start = Math.floor(time);
   const until = Math.max(end, Math.ceil(time) + 18);
   return {
-    track: changeRain(track, time, 0, until),
+    // Pumps change the drainage plan only. Preserve manual and automatic rain.
+    track,
     deployed: Math.min(deployed, start),
     start,
     end: until,

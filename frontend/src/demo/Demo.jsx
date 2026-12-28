@@ -252,7 +252,6 @@ export default function Demo() {
       rate,
       end,
     );
-    setDrainStart(null);
     setInstantRate(rate);
     if (rainTimer.current === null)
       rainTimer.current = setTimeout(commitRain, 80);
@@ -436,6 +435,7 @@ export default function Demo() {
             <div className="rain-buttons">
               {[
                 [0, "Stop rain"],
+                [15, "15"],
                 [45, "45"],
                 [120, "120"],
                 [null, "Auto"],
@@ -553,7 +553,7 @@ export default function Demo() {
                 ? "All four pumps are assigned. Remove one or clear the list first."
                 : "Tap a street to add or remove a pump. The right map updates instantly."
               : draining
-                ? "Rain stopped on both maps. The right map also uses your selected pumps."
+                ? "Adjust rainfall while pumps run. Water can still rise if rain exceeds drainage."
                 : guidance}
           </p>
           {editing ? (
@@ -605,16 +605,16 @@ export default function Demo() {
               </button>
               <button
                 className="drain-demo"
-                disabled={dry || (draining && playing)}
+                disabled={(dry && rain === 0) || (draining && playing)}
                 onClick={() => {
                   if (draining && !finished) play(true);
                   else showDrainage();
                 }}
               >
-                {dry
+                {dry && rain === 0
                   ? "No pooled water left"
                   : draining && playing
-                    ? "Draining streets…"
+                    ? "Pumps running"
                     : draining
                       ? "Continue draining"
                       : "Watch pumps drain the streets"}

@@ -13,19 +13,30 @@ import {
 
 const VASHI_CENTER = [19.0745, 73.001];
 
-function FitBounds({ streets }) {
+function FitBounds({ streets, selectedStreetId }) {
   const map = useMap();
-  const fittedRef = useRef(false);
+  const previous = useRef();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
 
   useEffect(() => {
-    if (fittedRef.current || !streets || streets.length === 0) return;
+    if (previous.current === selectedStreetId || !streets.length) return;
+    const selected = streets.find(s => s.id === selectedStreetId);
+    previous.current = selectedStreetId;
+    if (selected) {
+      map.fitBounds(selected.coordinates, {padding:[50,50], maxZoom:16});
+      return;
+    }
     const allPoints = streets.flatMap((s) => s.coordinates || []);
     if (allPoints.length > 0) {
       const bounds = L.latLngBounds(allPoints);
       map.fitBounds(bounds, { padding: [32, 32] });
-      fittedRef.current = true;
+
     }
-  }, [streets, map]);
+  }, [streets, map, selectedStreetId]);
 
   return null;
 }
@@ -41,16 +52,16 @@ export default function FloodMap({
   showSensors,
   showHistory,
 }) {
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(false);
 
   return (
     <div className="map-container">
-      <MapContainer center={VASHI_CENTER} zoom={15} scrollWheelZoom={true}>
+      <MapContainer center={VASHI_CENTER} zoom={15} zoomSnap={0.25} scrollWheelZoom={true}>
         <TileLayer
           attribution="&copy; OpenStreetMap contributors"
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <FitBounds streets={streets} />
+        <FitBounds streets={streets} selectedStreetId={selectedStreetId} />
 
         {/* Street segments colored by flood severity */}
         {streets.map((st) => {
@@ -202,7 +213,8 @@ export default function FloodMap({
           onClick={() => setLegendOpen((v) => !v)}
           className="flex items-center justify-between gap-4 font-bold text-slate-100 w-full text-left"
         >
-          <span>Map Legend</span>
+          <span className="flex gap-3">{["Low","Medium","High","Severe"].map((label,i)=>
+            <span key={label}><i className="swatch" style={{background:["#22c55e","#eab308","#f97316","#ef4444"][i]}}/> {label}</span>)}</span>
           {legendOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
         </button>
 

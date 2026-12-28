@@ -60,18 +60,19 @@ export const api = {
     request(`/alerts/${encodeURIComponent(id)}/resolve`, { method: "POST" }),
   deleteAlert: (id) =>
     request(`/alerts/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  getRoute: (origin, destination, rainfall, highTide) =>
-    request(
-      `/route?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(
-        destination
-      )}&rainfall_mm_hr=${encodeURIComponent(rainfall)}&high_tide=${highTide}`
-    ),
-  getAuthorityRecommendations: (rainfall, highTide) =>
-    request(
-      `/authority/recommendations?rainfall_mm_hr=${encodeURIComponent(
-        rainfall
-      )}&high_tide=${highTide}`
-    ),
+  modifiers: s => ({
+    pump_failure: s.pumpFailure,
+    blocked_drains: s.blockedDrains,
+    preventive_intervention: s.preventiveIntervention,
+  }),
+  getRoute: (origin, destination, s) =>
+    request("/route?" + new URLSearchParams({
+      origin, destination, rainfall_mm_hr: s.rainfall, high_tide: s.highTide, ...api.modifiers(s)
+    })),
+  getAuthorityRecommendations: s =>
+    request("/authority/recommendations?" + new URLSearchParams({
+      rainfall_mm_hr: s.rainfall, high_tide: s.highTide, ...api.modifiers(s)
+    })),
   dispatchUnit: (unitId, streetId, action = "dispatch") =>
     request("/authority/dispatch", {
       method: "POST",

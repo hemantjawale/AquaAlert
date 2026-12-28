@@ -25,7 +25,7 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
         <div className="flex justify-between items-center">
           <span className="flex items-center gap-2 text-sm font-bold text-slate-100">
             <Navigation size={15} className="text-sky-400 shrink-0" />
-            Flood-Safe Route Finder
+            Route comparison
           </span>
           {routeData && (
             <button
@@ -73,7 +73,7 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
           disabled={loading || origin === destination}
           className="px-3 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-50"
         >
-          {loading ? "Computing safe path..." : "Compare Standard vs. Safe Route"}
+          {loading ? "Comparing routes..." : "Compare routes"}
         </button>
       </form>
 
@@ -91,7 +91,7 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
                   : "bg-orange-500/20 text-orange-300 border-orange-500/40"
               }`}
             >
-              {routeData.safe_route.is_safe ? "Flood-Free Detour" : "Partial Risk"}
+              {routeData.safe_route.is_safe ? "No high-risk segments" : "Partial Risk"}
             </span>
           </div>
 
@@ -108,7 +108,7 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
             </div>
 
             <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-2 text-center">
-              <div className="text-[11px] font-bold text-sky-400">Safe Detour (Cyan)</div>
+              <div className="text-[11px] font-bold text-sky-400">Risk-weighted (cyan)</div>
               <div className="text-base font-extrabold text-white mt-0.5">
                 {(routeData.safe_route.distance_m / 1000).toFixed(2)} km
               </div>
@@ -130,6 +130,8 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
                 ))}
               </ul>
             </div>
+          ) : !routeData.normal_route.is_safe ? (
+            <p className="text-orange-300">Both routes include high-risk streets.</p>
           ) : (
             <div className="text-emerald-400 font-medium">
               Standard shortest path is currently clear of High/Severe flooding.

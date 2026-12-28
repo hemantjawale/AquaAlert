@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { AlertTriangle, Layers, Shield } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Waves, MapPin, Bell, CloudRain, Gauge, TriangleAlert, Radio, Search, SlidersHorizontal, Map, Navigation, Siren, MessageSquarePlus, ArrowLeft, Layers } from "lucide-react";
 import { api } from "./api";
 import AuthorityDashboard from "./components/AuthorityDashboard";
 import CitizenReportPanel from "./components/CitizenReportPanel";
@@ -8,390 +8,169 @@ import RoutePlanner from "./components/RoutePlanner";
 import StormControls from "./components/StormControls";
 import StreetInspector from "./components/StreetInspector";
 
-const SEVERITY_BADGE = {
-  Low: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
-  Medium: "bg-yellow-500/15 text-yellow-300 border-yellow-500/40",
-  High: "bg-orange-500/15 text-orange-300 border-orange-500/40",
-  Severe: "bg-red-500/15 text-red-300 border-red-500/40",
-};
+const initial = { rainfall: 25, highTide: false, blockedDrains: false, pumpFailure: false, preventiveIntervention: false };
+const tabs = [
+  ["streets", "Overview", Map], ["storm", "Simulate", SlidersHorizontal],
+  ["citizen", "Reports", MessageSquarePlus], ["authority", "Response", Siren], ["route", "Routes", Navigation]
+];
 
 export default function App() {
-  const [rainfall, setRainfall] = useState(25);
-  const [highTide, setHighTide] = useState(false);
-  const [pumpFailure, setPumpFailure] = useState(false);
-  const [blockedDrains, setBlockedDrains] = useState(false);
-  const [preventiveIntervention, setPreventiveIntervention] = useState(false);
-  const [interventionDelta, setInterventionDelta] = useState(null);
-
+  const [scenario, setScenario] = useState(initial);
+  const { rainfall, highTide, pumpFailure, blockedDrains } = scenario;
   const [weather, setWeather] = useState(null);
-  const [loadingWeather, setLoadingWeather] = useState(false);
-  const [network, setNetwork] = useState({
-    streets: [],
-    sensors: [],
-    historical_spots: [],
-    summary: null,
-    model_note: "",
-  });
-  const [nodes, setNodes] = useState([]);
-  const [reports, setReports] = useState([]);
-  const [alerts, setAlerts] = useState([]);
-  const [authorityData, setAuthorityData] = useState(null);
-  const [routeData, setRouteData] = useState(null);
-  const [lastRouteQuery, setLastRouteQuery] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState({ streets: [], sensors: [], historical_spots: [], alerts: [], reports: [], nodes: [] });
+  const { streets, sensors, alerts, reports, nodes, routeData, delta } = data;
+  const [route, setRoute] = useState(null);
+  const [revision, refresh] = React.useReducer(n => n + 1, 0);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(true);
+  const [tab, setTab] = useState("streets");
+  const [selected, select] = useState(null);
+  const [query, search] = useState("");
+  const [severity, filter] = useState("All");
+  const [gauges, showGauges] = useState(true);
+  const [history, showHistory] = useState(false);
+  const panel = useRef(null);
 
-  const [selectedStreetId, setSelectedStreetId] = useState("ST-01");
-  const [activeTab, setActiveTab] = useState("streets");
-  const [showSensors, setShowSensors] = useState(true);
-  const [showHistory, setShowHistory] = useState(true);
+  function openTab(id, street = null) {
+    select(street);
+    setTab(id);
+    panel.current.scrollTop = 0;
+  }
 
-  const refreshOperationalState = async (rainVal, tideVal, pFail, bDrains, prevInt) => {
-    try {
-      const [net, alts, auth, delta] = await Promise.all([
-        api.getNetwork(rainVal, tideVal, true, {
-          pumpFailure: pFail,
-          blockedDrains: bDrains,
-          preventiveIntervention: prevInt,
-        }),
-        api.getAlerts(),
-        api.getAuthorityRecommendations(rainVal, tideVal),
-        api.compareSimulation(rainVal, tideVal, pFail, bDrains),
-      ]);
-      setNetwork(net);
-      setAlerts(alts);
-      setAuthorityData(auth);
-      setInterventionDelta(delta);
-
-      if (lastRouteQuery) {
-        const rt = await api.getRoute(
-          lastRouteQuery.origin,
-          lastRouteQuery.destination,
-          rainVal,
-          tideVal
-        );
-        setRouteData(rt);
-      }
-    } catch (err) {
-      console.error("Failed to refresh state:", err);
-    }
-  };
-
-  const syncWeather = async () => {
-    setLoadingWeather(true);
-    try {
-      const w = await api.getWeather();
-      setWeather(w);
-      if (typeof w.current_rain_mm_hr === "number") {
-        setRainfall(Math.round(w.current_rain_mm_hr));
-      }
-    } catch (err) {
-      console.error("Weather fetch failed:", err);
-    } finally {
-      setLoadingWeather(false);
-    }
-  };
+  async function syncWeather() {
+    setLoading(true);
+    try { setWeather(await api.getWeather()); }
+    catch { setWeather(null); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { syncWeather(); }, []);
 
   useEffect(() => {
-    syncWeather();
-    api.getNodes().then(setNodes).catch(console.error);
-    api.getReports().then(setReports).catch(console.error);
+    let cancelled = false;
+    setPending(true);
+    async function update() {
+      try {
+        const [network, authority, comparison, incidents, places, path] = await Promise.all([
+          api.getNetwork(rainfall, highTide, true, scenario),
+          api.getAuthorityRecommendations(scenario),
+          api.compareSimulation(rainfall, highTide, pumpFailure, blockedDrains),
+          api.getReports(), api.getNodes(),
+          route && api.getRoute(...route, scenario),
+        ]);
+        const warnings = await api.getAlerts();
+        if (cancelled) return;
+        setData({ ...network, authority, delta: comparison, reports: incidents, nodes: places,
+          alerts: warnings, routeData: path, updated: new Date() });
+        setError("");
+      } catch (e) {
+        if (!cancelled) setError("Refresh failed. Showing last available data. " + e.message);
+      } finally {
+        if (!cancelled) setPending(false);
+      }
+    }
+    const timer = setTimeout(update, 220);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [scenario, route, revision]);
+
+  useEffect(() => {
+    const timer = setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+    return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    refreshOperationalState(
-      rainfall,
-      highTide,
-      pumpFailure,
-      blockedDrains,
-      preventiveIntervention
-    );
-  }, [rainfall, highTide, pumpFailure, blockedDrains, preventiveIntervention]);
-
-  const handleReportSubmit = async (formData) => {
-    const res = await api.submitReport(formData);
-    setReports(await api.getReports());
-    await refreshOperationalState(
-      rainfall,
-      highTide,
-      pumpFailure,
-      blockedDrains,
-      preventiveIntervention
-    );
-    return res;
+  const mutate = action => async (...args) => {
+    try {
+      const result = await action(...args);
+      refresh();
+      return result;
+    } catch (e) {
+      setError("Could not save changes. " + e.message);
+      throw e;
+    }
   };
-
-  const handleUpdateReportStatus = async (reportId, verification_status) => {
-    await api.updateReport(reportId, { verification_status });
-    setReports(await api.getReports());
-    await refreshOperationalState(
-      rainfall,
-      highTide,
-      pumpFailure,
-      blockedDrains,
-      preventiveIntervention
-    );
-  };
-
-  const handleDeleteReport = async (reportId) => {
-    await api.deleteReport(reportId);
-    setReports(await api.getReports());
-    await refreshOperationalState(
-      rainfall,
-      highTide,
-      pumpFailure,
-      blockedDrains,
-      preventiveIntervention
-    );
-  };
-
-  const handleUpdateDrain = async (streetId, baseline_drain_load_pct) => {
-    await api.updateStreet(streetId, { baseline_drain_load_pct });
-    await refreshOperationalState(
-      rainfall,
-      highTide,
-      pumpFailure,
-      blockedDrains,
-      preventiveIntervention
-    );
-  };
-
-  const handleCreateAlert = async (payload) => {
-    await api.createAlert(payload);
-    setAlerts(await api.getAlerts());
-  };
-
-  const handleResolveAlert = async (alertId) => {
-    await api.resolveAlert(alertId);
-    setAlerts(await api.getAlerts());
-  };
-
-  const handleDeleteAlert = async (alertId) => {
-    await api.deleteAlert(alertId);
-    setAlerts(await api.getAlerts());
-  };
-
-  const handleDispatch = async (unitId, streetId, action) => {
-    await api.dispatchUnit(unitId, streetId, action);
-    setAuthorityData(await api.getAuthorityRecommendations(rainfall, highTide));
-  };
-
-  const handleFindRoute = async (origin, destination) => {
-    const rt = await api.getRoute(origin, destination, rainfall, highTide);
-    setRouteData(rt);
-    setLastRouteQuery({ origin, destination });
-  };
-
-  const selectedStreet =
-    network.streets.find((s) => s.id === selectedStreetId) || network.streets[0] || null;
-  const sortedStreets = [...network.streets].sort((a, b) => b.risk_score - a.risk_score);
-  const topAlert = alerts[0];
-
-  return (
-    <>
-      <header className="flex items-center justify-between px-4 py-2 bg-[#161b22] border-b border-[#30363d] gap-4 z-[1000]">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-blue-600/20 border border-blue-500/40 flex items-center justify-center">
-            <Shield size={18} className="text-blue-400" />
+  const street = streets.find(s => s.id === selected);
+  const ranked = [...streets].sort((a,b) => b.risk_score - a.risk_score)
+    .filter(s => (severity === "All" || (severity === "Elevated" && s.risk_score >= 55) || s.severity === severity) &&
+      (s.name + " " + s.sector).toLowerCase().includes(query.trim().toLowerCase()));
+  const metrics = [
+    [CloudRain, "Rainfall", rainfall, "mm/hr", "#55c5ff", "storm"],
+    [TriangleAlert, "High or severe", streets.filter(s => s.risk_score >= 55).length, "streets", "#ff9176", "streets"],
+    [Gauge, "Peak depth", Math.max(0,...streets.map(s=>s.predicted_depth_cm)), "cm", "#ffca68", "streets"],
+    [Radio, "Sensor warnings", sensors.filter(s=>s.status !== "normal").length, "/ " + sensors.length, "#41d8bc", "storm"]
+  ];
+  return <>
+    <header className="topbar">
+      <div className="brand"><Waves size={32}/>Jalrakshak <b>AI</b></div>
+      <nav>{tabs.map(([id,label,Icon]) =>
+        <button key={id} aria-pressed={tab===id} onClick={()=>openTab(id)}><Icon size={17}/>{label}</button>)}</nav>
+      <button className="alerts" onClick={()=>openTab("authority")} aria-live="polite"><Bell size={16}/>{alerts.length} alerts</button>
+    </header>
+    {error && <button role="alert" className="bg-red-950 text-sm p-2" onClick={refresh}>{error} · Retry</button>}
+    <main className="dashboard">
+      <div className="heading">
+        <h1><MapPin size={18}/>Vashi, Navi Mumbai</h1>
+        <span>Simulation · {pending ? "Updating…" : data.updated?.toLocaleTimeString() || "Disconnected"}</span>
+      </div>
+      <div className="metrics">{metrics.map(([Icon,title,value,unit,color,id]) =>
+        <button key={title} onClick={()=>{
+          if(id==="streets"){filter(title==="High or severe" ? "Elevated":"All");search("");}
+          openTab(id);
+        }}>
+          <Icon style={{color,background:color+"16"}}/>
+          <div>{title}<strong>{value} <small>{unit}</small></strong></div>
+        </button>)}</div>
+      <div className="workspace">
+        <section className="map-card">
+          <div className="map-head"><h2>Flood risk map</h2>
+            <Layers size={15}/>
+            <label><input type="checkbox" checked={gauges} onChange={()=>showGauges(!gauges)}/> Sensors</label>
+            <label><input type="checkbox" checked={history} onChange={()=>showHistory(!history)}/> History</label>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold tracking-wide text-slate-100 uppercase">
-                Jalrakshak AI
-              </h1>
-              <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-slate-300 font-medium">
-                Vashi Ward Pilot • PS-04
-              </span>
+          <FloodMap streets={streets} sensors={sensors} reports={reports} historicalSpots={data.historical_spots}
+            selectedStreetId={selected} onSelectStreet={st=>openTab("streets",st.id)}
+            routeData={route && routeData} showSensors={gauges} showHistory={history}/>
+        </section>
+        <aside ref={panel}>
+          {tab==="streets" && (street ? <>
+            <button className="back" onClick={()=>openTab("streets")}><ArrowLeft size={16}/> Street ranking</button>
+            <StreetInspector street={street} onUpdateDrain={mutate((id,load)=>api.updateStreet(id,{baseline_drain_load_pct:load}))}/>
+            {delta?.street_impacts[street.id] && <div className="impact">
+              <h2>Preventive action</h2>
+              <p>Estimated depth before → after</p>
+              <strong>{delta.street_impacts[street.id].baseline_depth_cm} → {delta.street_impacts[street.id].mitigated_depth_cm} cm</strong>
+              <button onClick={()=>openTab("storm")}>Compare scenarios</button>
+            </div>}
+            <p>{data.model_note}</p>
+          </> : <>
+            <h2>Street risk ranking <small>{ranked.length} of {streets.length}</small></h2>
+            <div className="filters">
+              <label><Search size={16}/><input aria-label="Search streets" placeholder="Street or sector" value={query} onChange={e=>search(e.target.value)}/></label>
+              <select aria-label="Risk level" value={severity} onChange={e=>filter(e.target.value)}>
+                {["All","Elevated","Severe","High","Medium","Low"].map(s=><option key={s} value={s}>{s==="All"?"All risks":s==="Elevated"?"High + severe":s}</option>)}
+              </select>
             </div>
-            <div className="text-[11px] text-slate-400">
-              01 Predict → 02 Simulate Drainage Twin → 03 Coordinate Response
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {topAlert && (
-            <button
-              type="button"
-              onClick={() => setActiveTab("authority")}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white hover:bg-red-500"
-            >
-              <AlertTriangle size={13} />
-              {alerts.length} Active Alert{alerts.length > 1 ? "s" : ""}: {topAlert.sector}
-            </button>
-          )}
-          <span className="px-2 py-0.5 rounded text-[11px] bg-[#0d1117] text-slate-300 border border-[#30363d]">
-            Simulated Drainage &amp; Sensors
-          </span>
-          <span className="px-2 py-0.5 rounded text-[11px] bg-[#0d1117] text-slate-300 border border-[#30363d]">
-            SRTM + Open-Meteo + ML
-          </span>
-        </div>
-      </header>
-
-      <main className="workspace">
-        <aside className="sidebar">
-          <StormControls
-            rainfall={rainfall}
-            onRainfallChange={setRainfall}
-            highTide={highTide}
-            onHighTideChange={setHighTide}
-            pumpFailure={pumpFailure}
-            onPumpFailureChange={setPumpFailure}
-            blockedDrains={blockedDrains}
-            onBlockedDrainsChange={setBlockedDrains}
-            preventiveIntervention={preventiveIntervention}
-            onPreventiveChange={setPreventiveIntervention}
-            interventionDelta={interventionDelta}
-            weather={weather}
-            onSyncWeather={syncWeather}
-            summary={network.summary}
-            loadingWeather={loadingWeather}
-          />
-
-          <div className="ops-panel">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-200 mb-2">
-              <Layers size={14} className="text-blue-400 shrink-0" />
-              <span>GIS Map Layers</span>
-            </div>
-            <div className="flex gap-5 text-xs text-slate-200">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={showSensors}
-                  onChange={(e) => setShowSensors(e.target.checked)}
-                  className="w-4 h-4 accent-blue-500 rounded cursor-pointer shrink-0"
-                />
-                <span>IoT Sensors ({network.sensors.length})</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={showHistory}
-                  onChange={(e) => setShowHistory(e.target.checked)}
-                  className="w-4 h-4 accent-purple-500 rounded cursor-pointer shrink-0"
-                />
-                <span>Past Hotspots ({network.historical_spots.length})</span>
-              </label>
-            </div>
-          </div>
-
-          <StreetInspector street={selectedStreet} onUpdateDrain={handleUpdateDrain} />
-
-          {network.model_note && (
-            <div className="text-[11px] text-slate-400 px-1 pb-2 leading-relaxed">
-              {network.model_note}
-            </div>
-          )}
+            {ranked.map(st=><button className="street" key={st.id} onClick={()=>openTab("streets",st.id)}>
+              <div><b>{st.name}</b><p>{st.sector} · {st.predicted_depth_cm} cm</p></div>
+              <div style={{color:st.color}}><strong>{st.risk_score}</strong>{st.severity}</div>
+            </button>)}
+            {!ranked.length && <p>{pending?"Loading streets…":"No matching streets."}</p>}
+          </>)}
+          {tab==="storm" && <StormControls {...{scenario,setScenario,initial,weather,loading,syncWeather,delta,sensors}}/>}
+          {tab==="citizen" && <CitizenReportPanel {...{streets,reports,rainfall,highTide}}
+            onSubmitReport={mutate(fd=>{
+              for(const [key,value] of Object.entries(api.modifiers(scenario))) fd.set(key,value);
+              return api.submitReport(fd);
+            })}
+            onUpdateReportStatus={mutate((id,status)=>api.updateReport(id,{verification_status:status}))}
+            onDeleteReport={mutate(api.deleteReport)}/>}
+          {tab==="authority" && <AuthorityDashboard alerts={alerts} authorityData={data.authority}
+            onResolveAlert={mutate(api.resolveAlert)} onDeleteAlert={mutate(api.deleteAlert)}
+            onCreateAlert={mutate(api.createAlert)} onDispatch={mutate(api.dispatchUnit)}/>}
+          <div hidden={tab!=="route"}><RoutePlanner nodes={nodes} routeData={route && routeData}
+            onFindRoute={(a,b)=>setRoute([a,b])} onClearRoute={()=>setRoute(null)}/></div>
         </aside>
-
-        <FloodMap
-          streets={network.streets}
-          sensors={network.sensors}
-          reports={reports}
-          historicalSpots={network.historical_spots}
-          selectedStreetId={selectedStreetId}
-          onSelectStreet={(st) => setSelectedStreetId(st.id)}
-          routeData={routeData}
-          showSensors={showSensors}
-          showHistory={showHistory}
-        />
-
-        <aside className="sidebar-right">
-          <div className="grid grid-cols-4 gap-1 p-1 rounded bg-[#0d1117] border border-[#30363d] shrink-0">
-            {[
-              { id: "streets", label: "Risk Rank" },
-              { id: "citizen", label: `Reports (${reports.length})` },
-              { id: "authority", label: `Response (${alerts.length})` },
-              { id: "route", label: "Routing" },
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`py-1.5 px-1 rounded text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                  activeTab === t.id
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-300 hover:text-white hover:bg-[#161b22]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          {activeTab === "streets" && (
-            <div className="ops-panel flex flex-col gap-2">
-              <div className="flex justify-between items-center">
-                <span className="ops-section-label">
-                  03 Respond • Vulnerable Streets ({sortedStreets.length})
-                </span>
-              </div>
-              {sortedStreets.map((st) => (
-                <div
-                  key={st.id}
-                  onClick={() => setSelectedStreetId(st.id)}
-                  className={`p-2.5 rounded cursor-pointer transition-colors border ${
-                    st.id === selectedStreetId
-                      ? "bg-[#161b22] border-blue-500"
-                      : "bg-[#161b22]/50 border-[#30363d] hover:border-slate-500"
-                  }`}
-                >
-                  <div className="flex justify-between items-center gap-2">
-                    <strong className="text-xs text-slate-100 leading-snug">{st.name}</strong>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-bold text-slate-200 bg-[#0d1117] border border-[#30363d] px-1.5 py-0.5 rounded">
-                        {st.risk_score}
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                          SEVERITY_BADGE[st.severity] || ""
-                        }`}
-                      >
-                        {st.severity}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-slate-300 mt-1">{st.reason}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeTab === "citizen" && (
-            <CitizenReportPanel
-              streets={network.streets}
-              reports={reports}
-              rainfall={rainfall}
-              highTide={highTide}
-              onSubmitReport={handleReportSubmit}
-              onUpdateReportStatus={handleUpdateReportStatus}
-              onDeleteReport={handleDeleteReport}
-            />
-          )}
-
-          {activeTab === "authority" && (
-            <AuthorityDashboard
-              alerts={alerts}
-              onResolveAlert={handleResolveAlert}
-              onDeleteAlert={handleDeleteAlert}
-              onCreateAlert={handleCreateAlert}
-              authorityData={authorityData}
-              onDispatch={handleDispatch}
-            />
-          )}
-
-          {activeTab === "route" && (
-            <RoutePlanner
-              nodes={nodes}
-              routeData={routeData}
-              onFindRoute={handleFindRoute}
-              onClearRoute={() => {
-                setRouteData(null);
-                setLastRouteQuery(null);
-              }}
-            />
-          )}
-        </aside>
-      </main>
-    </>
-  );
+      </div>
+    </main>
+  </>;
 }

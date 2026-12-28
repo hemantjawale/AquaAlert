@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   Waves,
+  Maximize2,
+  Minimize2,
   Play,
   Pause,
   RotateCcw,
@@ -36,6 +38,11 @@ import "./demo.css";
 
 const preset = defaultSites(roads);
 const bounds = roads.flatMap((s) => s.coordinates);
+const wardFit = {
+  paddingTopLeft: [13, 13],
+  paddingBottomRight: [13, 25],
+  animate: false,
+};
 const levels = [
   [0, "#43dfbc", "Below 5 cm"],
   [5, "#ffd968", "5–10 cm"],
@@ -66,7 +73,7 @@ function FitWard({ sync }) {
     map.on("move", mirror);
     const observer = new ResizeObserver(() => {
       map.invalidateSize();
-      map.fitBounds(bounds, { padding: [32, 32], animate: false });
+      map.fitBounds(bounds, wardFit);
     });
     observer.observe(map.getContainer());
     return () => {
@@ -94,7 +101,7 @@ function StormMap({
     ? preview.map((site) => ({ site }))
     : frame.pumps;
   return (
-    <MapContainer bounds={bounds} zoomSnap={0.25} scrollWheelZoom={false}>
+    <MapContainer bounds={bounds} zoomSnap={0.05} scrollWheelZoom={false}>
       <FitWard sync={sync} />
       <TileLayer
         attribution="&copy; OpenStreetMap contributors"
@@ -214,6 +221,7 @@ export default function Demo() {
   }
   const [end, setEnd] = useState(END);
   const [drainStart, setDrainStart] = useState(null);
+  const [expanded, expand] = useState(false);
   const [playing, play] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [deployed, deploy] = useState(0);
@@ -330,10 +338,7 @@ export default function Demo() {
     deploy(0);
     setSites(preset);
     setSaved(null);
-    sync.current.maps
-      .values()
-      .next()
-      .value?.fitBounds(bounds, { padding: [32, 32], animate: false });
+    sync.current.maps.values().next().value?.fitBounds(bounds, wardFit);
   }
   function togglePlayback() {
     if (finished)
@@ -346,6 +351,7 @@ export default function Demo() {
   }
   function choose(i) {
     if (!editing) {
+      expand(false);
       select(selected === i ? null : i);
       panel.current.scrollTop = 0;
       return;
@@ -359,6 +365,7 @@ export default function Demo() {
     }
   }
   function editPlan() {
+    expand(false);
     play(false);
     clearFocus();
     setSaved({ sites, deployed });
@@ -403,12 +410,21 @@ export default function Demo() {
         ? "Pumps just started. Play to see water levels change."
         : "Same rain on both maps. Pumps run only on the right.";
   return (
-    <main className="demo">
+    <main className={expanded ? "demo expanded" : "demo"}>
       <header>
         <div className="brand">
           <Waves size={30} /> Jalrakshak <b>AI</b>
         </div>
         <span>Vashi &amp; Sanpada · Flood simulation</span>
+        <button
+          className="expand"
+          aria-label={expanded ? "Show pump controls" : "Expand maps"}
+          aria-pressed={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          {expanded ? "Show pump controls" : "Expand maps"}
+        </button>
         <a href="./">
           <X size={17} /> Exit demo
         </a>
@@ -465,6 +481,13 @@ export default function Demo() {
           <div className="paired">
             {[baseline, frames].map((series, index) => {
               const current = series[tick];
+              const trend = current.mean - series[Math.max(0, tick - 1)].mean;
+              const trendText =
+                Math.abs(trend) < 0.05
+                  ? "Steady"
+                  : (trend > 0 ? "↑ " : "↓ ") +
+                    Math.abs(trend).toFixed(1) +
+                    " cm";
               return (
                 <section key={index} className="scenario">
                   <div className="map-title">
@@ -483,6 +506,9 @@ export default function Demo() {
                         {current.flooded}/{roads.length}
                       </strong>{" "}
                       flooded <strong>{current.mean.toFixed(1)} cm</strong> avg.
+                      <em className={trend > 0.05 ? "rising" : "falling"}>
+                        {trendText} / 5 min
+                      </em>
                     </div>
                   </div>
                   <StormMap

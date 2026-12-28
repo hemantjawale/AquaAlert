@@ -33,7 +33,10 @@ function FitBounds({ streets, selectedStreetId }) {
     const allPoints = streets.flatMap((s) => s.coordinates || []);
     if (allPoints.length > 0) {
       const bounds = L.latLngBounds(allPoints);
-      map.fitBounds(bounds, { padding: [32, 32] });
+      map.fitBounds(bounds, {
+        paddingTopLeft: [14, 14],
+        paddingBottomRight: [14, 26],
+      });
     }
   }, [streets, map, selectedStreetId]);
 
@@ -58,7 +61,7 @@ export default function FloodMap({
       <MapContainer
         center={VASHI_CENTER}
         zoom={15}
-        zoomSnap={0.25}
+        zoomSnap={0.05}
         scrollWheelZoom={true}
       >
         <TileLayer

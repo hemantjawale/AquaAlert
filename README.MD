@@ -47,7 +47,7 @@ Open `http://localhost:5173/`.
 Open [Hackathon demo](http://localhost:5173/?demo) or use the dashboard button. The opening comparison shows minute 50 of a three-hour simulated storm, with 90 mm/hr of rain. Four pumps have run since minute zero on the right map. The left map has no pumps.
 
 1. Point out the flooded street counts. At the opening, 13 of 36 streets have reached 10 cm on the left, compared with 1 on the right. Click a street to compare its water depths.
-2. Press **Play storm** to continue. Both maps share rainfall, time, zoom and position. Drag the timeline back to minute zero to see the dry start. **Reset** restores the opening comparison and default pump sites.
+2. Press **Play storm** to continue. Both maps share rainfall, time, zoom and position. Choose **Expand maps** to hide the sidebar for a larger comparison. The arrows show how much average depth changed in the last five simulated minutes. Drag the timeline back to minute zero to see the dry start. **Reset** restores the opening comparison and default pump sites.
 3. Press **Change pump sites**. Use **Clear all**, then select up to four streets on the maps or search for a location such as Sanpada. The first selected street receives the highest-capacity pump. Tap a site again to remove it. **Auto-pick** selects the deepest streets in the current no-pump frame.
 4. Leave **Start pumps** set to **From the start** for an immediate comparison. Try 90 minutes to illustrate delayed intervention. The maps match up to the deployment time and diverge as water is removed in subsequent five-minute steps. Press **Apply plan** and resume playback, or **Cancel** to restore the prior plan.
 

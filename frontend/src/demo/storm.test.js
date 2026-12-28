@@ -123,3 +123,32 @@ test("partial intervals, rewinding and restoring automatic rain preserve the cor
   for (const n of [-1, NaN, 151])
     assert.throws(() => changeRain([], 5, n), RangeError);
 });
+
+import { startDrainage } from "./storm.js";
+
+test("drainage preserves current pooled water and starts scheduled pumps immediately", () => {
+  for (const deployment of [0, 18]) {
+    const sites = defaultSites(streets);
+    const rain = changeRain([], 6, 120);
+    const before = simulate(streets, deployment, sites, rain);
+    const plan = startDrainage(rain, 10, deployment);
+    const after = simulate(streets, plan.deployed, sites, plan.track, plan.end);
+    assert.deepEqual(after[10].depth, before[10].depth);
+    assert.deepEqual(
+      after[10].pumps.map((p) => p.site),
+      sites,
+    );
+    assert.equal(after[11].rain, 0);
+    assert.ok(after[11].mean < before[10].mean);
+    assert.ok(after[16].mean < after[11].mean);
+    assert.ok(after[11].pumpedLitres > 0);
+  }
+});
+
+test("drainage at the end extends playback without replacing the last frame", () => {
+  const plan = startDrainage([], END, 0);
+  const sites = defaultSites(streets);
+  const after = simulate(streets, plan.deployed, sites, plan.track, plan.end);
+  assert.deepEqual(after.slice(0, END + 1), simulate(streets, 0, sites));
+  assert.ok(after.at(-1).mean < after[END].mean);
+});

@@ -22,11 +22,11 @@ export const MAX_RAIN = 150;
 
 // Changes are recorded in fractional ticks so a short burst during playback
 // contributes only the rain that fell before the next slider change.
-export function changeRain(track, time, rate) {
+export function changeRain(track, time, rate, end = END) {
   if (
     !Number.isFinite(time) ||
     time < 0 ||
-    time >= END ||
+    time >= end ||
     (rate !== null && (!Number.isFinite(rate) || rate < 0 || rate > MAX_RAIN))
   ) {
     throw new RangeError("Invalid storm time or rain rate");
@@ -64,7 +64,13 @@ export function deepestSites(depth) {
 }
 
 // Manual sites are ordered by pump number, independent of the current risk ranking.
-export function simulate(roads, deployAt = null, sites = null, rainTrack = []) {
+export function simulate(
+  roads,
+  deployAt = null,
+  sites = null,
+  rainTrack = [],
+  end = END,
+) {
   if (
     sites !== null &&
     (!sites.length ||
@@ -84,7 +90,7 @@ export function simulate(roads, deployAt = null, sites = null, rainTrack = []) {
   let depth = roads.map(() => 0);
   let pumps = [];
   const frames = [];
-  for (let tick = 0; tick <= END; tick++) {
+  for (let tick = 0; tick <= end; tick++) {
     const rain = stepRain(rainTrack, tick);
     // Convert effective rainfall from mm/hour to pooled cm per tick.
     const water = depth.map((d, i) =>
@@ -149,4 +155,17 @@ export function simulate(roads, deployAt = null, sites = null, rainTrack = []) {
     });
   }
   return frames;
+}
+
+// Continue from the current storm instead of loading an unrelated replay.
+// Keep a full 90 minutes for drainage even when the storm has just finished.
+export function startDrainage(track, time, deployed, end = END) {
+  const start = Math.floor(time);
+  const until = Math.max(end, Math.ceil(time) + 18);
+  return {
+    track: changeRain(track, time, 0, until),
+    deployed: Math.min(deployed, start),
+    start,
+    end: until,
+  };
 }

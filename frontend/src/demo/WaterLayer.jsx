@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
+import { drawRain } from "./rain";
 import roads from "./streets.json";
 import { CELLS, waterProfiles } from "./water";
 
@@ -161,10 +162,15 @@ function currents(ctx, lines, frame, time) {
   ctx.globalAlpha = 1;
 }
 
-export default function WaterLayer({ frames, clock, tick, playing }) {
+export default function WaterLayer({ frames, clock, tick, playing, rain }) {
   const map = useMap();
   const profiles = useMemo(() => waterProfiles(roads, frames), [frames]);
   const draw = useRef(null);
+  const intensity = useRef(rain);
+  useEffect(() => {
+    intensity.current = rain;
+    draw.current?.();
+  }, [rain]);
   useEffect(() => {
     const canvas = L.DomUtil.create(
       "canvas",
@@ -191,7 +197,7 @@ export default function WaterLayer({ frames, clock, tick, playing }) {
     }
     draw.current = () => {
       if (!buffer) return;
-      const time = clock.current;
+      const time = clock.current.position;
       const i = Math.floor(time),
         next = Math.min(i + 1, frames.length - 1);
       paintSurface(
@@ -206,6 +212,7 @@ export default function WaterLayer({ frames, clock, tick, playing }) {
         frames[next],
       );
       currents(ctx, lines, frames[time === i ? i : next], time);
+      drawRain(ctx, buffer.field, clock.current.sky, intensity.current);
     };
     map.on("move resize zoomend", layout);
     layout();

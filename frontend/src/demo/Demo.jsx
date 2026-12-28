@@ -19,6 +19,10 @@ import {
 import roads from "./streets.json";
 import {
   simulate,
+  changeRain,
+  manualRate,
+  rainAt,
+  MAX_RAIN,
   deepestSites,
   pumpRates,
   defaultSites,
@@ -30,7 +34,6 @@ import {
 import WaterLayer from "./WaterLayer";
 import "./demo.css";
 
-const baseline = simulate(roads);
 const preset = defaultSites(roads);
 const bounds = roads.flatMap((s) => s.coordinates);
 const levels = [
@@ -80,6 +83,7 @@ function StormMap({
   tick,
   clock,
   playing,
+  rain,
   selected,
   select,
   sync,
@@ -96,7 +100,7 @@ function StormMap({
         attribution="&copy; OpenStreetMap contributors"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <WaterLayer {...{ frames, tick, clock, playing }} />
+      <WaterLayer {...{ frames, tick, clock, playing, rain }} />
       {roads.map((s, i) => (
         <Polyline
           key={s.id}
@@ -146,18 +150,23 @@ function StormMap({
   );
 }
 
-function DepthChart({ frames, tick, deployed }) {
+function DepthChart({ frames, tick, deployed, baseline }) {
+  const maxDepth = Math.max(
+    30,
+    ...baseline.slice(0, tick + 1).map((f) => Math.ceil(f.mean / 10) * 10),
+  );
+  const ordinate = (depth) => 94 - (depth * 90) / maxDepth;
   const line = (series) =>
     series
       .slice(0, tick + 1)
-      .map((f, i) => [i * 10, 94 - f.mean * 3])
+      .map((f, i) => [i * 10, ordinate(f.mean)])
       .join(" ");
   return (
     <svg
       className="depth-chart"
       viewBox="0 0 360 100"
       role="img"
-      aria-label="Average depth over three hours, from zero to 30 centimetres"
+      aria-label={`Average depth over three hours, from zero to ${maxDepth} centimetres`}
     >
       {[4, 34, 64, 94].map((y) => (
         <path key={y} d={"M0 " + y + "h360"} stroke="#2b4054" />
@@ -185,7 +194,7 @@ function DepthChart({ frames, tick, deployed }) {
       )}
       <circle
         cx={tick * 10}
-        cy={94 - frames[tick].mean * 3}
+        cy={ordinate(frames[tick].mean)}
         r="4"
         fill="white"
       />
@@ -195,9 +204,10 @@ function DepthChart({ frames, tick, deployed }) {
 
 export default function Demo() {
   const [tick, setTick] = useState(OPENING);
-  const clock = useRef(OPENING);
+  const clock = useRef({ position: OPENING, sky: 0 });
   function seek(t) {
-    clock.current = t;
+    clock.current.position = t;
+    clock.current.sky = t * 1.2;
     setTick(t);
   }
   const [playing, play] = useState(false);
@@ -211,9 +221,41 @@ export default function Demo() {
   const sync = useRef({ maps: new Set(), moving: false });
   const [limit, setLimit] = useState(false);
   const [selected, select] = useState(null);
+  const [rainTrack, setRainTrack] = useState([]);
+  const [instantRate, setInstantRate] = useState(undefined);
+  const rainTimer = useRef(null);
+  const pending = useRef([]);
+  useEffect(() => () => clearTimeout(rainTimer.current), []);
+  const override =
+    instantRate === undefined
+      ? manualRate(rainTrack, clock.current.position)
+      : instantRate;
+  const rain = override ?? rainAt(tick);
+
+  // Show every slider movement immediately. Coalesce the heavier spatial
+  // calculations while dragging, retaining the time of each change.
+  function commitRain() {
+    clearTimeout(rainTimer.current);
+    rainTimer.current = null;
+    setRainTrack(pending.current);
+    setInstantRate(undefined);
+  }
+  function setRain(rate) {
+    if (clock.current.position >= END) return;
+    pending.current = changeRain(pending.current, clock.current.position, rate);
+    setInstantRate(rate);
+    if (rainTimer.current === null)
+      rainTimer.current = setTimeout(commitRain, 80);
+    if (!editing) play(true);
+  }
+  const baseline = useMemo(
+    () => simulate(roads, null, null, rainTrack),
+    [rainTrack],
+  );
   const frames = useMemo(
-    () => (sites.length ? simulate(roads, deployed, sites) : baseline),
-    [deployed, sites],
+    () =>
+      sites.length ? simulate(roads, deployed, sites, rainTrack) : baseline,
+    [deployed, sites, rainTrack, baseline],
   );
   const actual = frames[tick],
     base = baseline[tick];
@@ -227,11 +269,16 @@ export default function Demo() {
     function advance(now) {
       const elapsed = Math.min(150, Math.max(0, now - previous));
       previous = now;
-      const prior = Math.floor(clock.current);
-      clock.current = Math.min(END, clock.current + (elapsed * speed) / 1200);
-      if (Math.floor(clock.current) !== prior)
-        setTick(Math.floor(clock.current));
-      if (clock.current >= END) play(false);
+      // Accelerate scenario time independently of the apparent fall speed.
+      clock.current.sky += elapsed / 1000;
+      const prior = Math.floor(clock.current.position);
+      clock.current.position = Math.min(
+        END,
+        clock.current.position + (elapsed * speed) / 1200,
+      );
+      if (Math.floor(clock.current.position) !== prior)
+        setTick(Math.floor(clock.current.position));
+      if (clock.current.position >= END) play(false);
       else id = requestAnimationFrame(advance);
     }
     id = requestAnimationFrame(advance);
@@ -252,6 +299,8 @@ export default function Demo() {
   }
   function restart() {
     clearFocus();
+    pending.current = [];
+    commitRain();
     seek(OPENING);
     play(false);
     deploy(0);
@@ -263,7 +312,12 @@ export default function Demo() {
       .value?.fitBounds(bounds, { padding: [32, 32], animate: false });
   }
   function togglePlayback() {
-    if (finished) seek(OPENING);
+    if (finished)
+      seek(
+        rainTrack.length
+          ? Math.min(OPENING, Math.floor(rainTrack[0].time))
+          : OPENING,
+      );
     play(!playing);
   }
   function choose(i) {
@@ -337,11 +391,45 @@ export default function Demo() {
       <div className="demo-grid">
         <section className="demo-map">
           <div className="demo-stats">
-            <span>
+            <label className="rain-label" htmlFor="rain-rate">
               <CloudRain size={20} />
-              {base.rain} mm/hr
-            </span>
-            <span>+{tick * 5} min</span>
+              {rain} mm/hr
+            </label>
+            <input
+              type="range"
+              id="rain-rate"
+              aria-label="Rainfall intensity"
+              aria-valuetext={rain + " millimetres per hour"}
+              min="0"
+              max={MAX_RAIN}
+              step="1"
+              value={rain}
+              disabled={finished || editing}
+              onChange={(e) => setRain(Number(e.target.value))}
+            />
+            <div className="rain-buttons">
+              {[
+                [0, "Stop rain"],
+                [45, "45"],
+                [120, "120"],
+                [null, "Auto"],
+              ].map(([rate, label]) => (
+                <button
+                  key={label}
+                  disabled={finished || editing}
+                  aria-pressed={override === rate}
+                  title={
+                    rate === null
+                      ? "Resume the automatic storm"
+                      : rate + " mm/hr"
+                  }
+                  onClick={() => setRain(rate)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <span>
               {difference > 0
                 ? difference + " fewer flooded streets"
@@ -375,6 +463,7 @@ export default function Demo() {
                     frames={series}
                     playing={playing}
                     clock={clock}
+                    rain={rain}
                     tick={tick}
                     sync={sync}
                     selected={selected}
@@ -529,7 +618,7 @@ export default function Demo() {
                 <span>Without pumps</span>
                 <span>With pumps</span>
               </div>
-              <DepthChart {...{ frames, tick, deployed }} />
+              <DepthChart {...{ frames, tick, deployed, baseline }} />
               <div className="chart-axis">
                 <span>0 min</span>
                 <span>90 min</span>
@@ -618,8 +707,14 @@ export default function Demo() {
         </select>
       </footer>
       <p className="demo-note">
-        Simulated streets · Flooded at 10 cm · Opens at minute 50 · Drag back to
-        see the first rain
+        {finished
+          ? "Replay or rewind to change rainfall."
+          : editing
+            ? "Apply or cancel your pump plan to adjust rain."
+            : override === null
+              ? "Automatic storm · Move the slider to control rainfall on both maps."
+              : "Manual rain · Select Auto to resume the storm forecast."}{" "}
+        Flooded at 10 cm · Simulated data
       </p>
     </main>
   );

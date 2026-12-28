@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { simulate, DECISION, END } from "./storm.js";
+import { defaultSites, OPENING, simulate, DECISION, END } from "./storm.js";
 
 const streets = JSON.parse(
   readFileSync(new URL("./streets.json", import.meta.url)),
@@ -67,5 +67,24 @@ test("reject invalid, duplicate and over-capacity pump sites", () => {
     [0, 1, 2, 3, 4],
   ]) {
     assert.throws(() => simulate(streets, DECISION, sites), RangeError);
+  }
+});
+
+test("opening comparison has active pumps and visibly different flood classes", () => {
+  const plan = simulate(streets, 0, defaultSites(streets));
+  assert.equal(streets.length, 36);
+  assert.equal(new Set(streets.map((s) => s.id)).size, 36);
+  for (const road of streets) {
+    assert.ok(
+      streets.some(
+        (other) =>
+          other !== road && road.nodes.some((n) => other.nodes.includes(n)),
+      ),
+    );
+  }
+  for (const tick of [OPENING, OPENING + 1, DECISION, END]) {
+    assert.equal(plan[tick].pumps.length, 4);
+    assert.ok(plan[tick].flooded < baseline[tick].flooded);
+    assert.ok(plan[tick].mean < baseline[tick].mean);
   }
 });

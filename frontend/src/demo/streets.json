@@ -22,5 +22,17 @@
   {"id": "ST-21", "name": "Sector 1 - Palm Beach North Bypass", "nodes": ["N_PALM_N", "N_SEC1"], "coordinates": [[19.0792, 72.991], [19.0858, 72.9978]], "elevation": 5.8, "capacity": 58.0, "load": 46.0},
   {"id": "ST-22", "name": "Turbhe Naka Low-Lying Underpass", "nodes": ["N_VASHI_PLAZA", "N_TURBHE"], "coordinates": [[19.0756, 73.0046], [19.0754, 73.0108], [19.0762, 73.0168]], "elevation": 2.4, "capacity": 29.0, "load": 84.0},
   {"id": "ST-23", "name": "APMC East - Turbhe Naka Link", "nodes": ["N_APMC_E", "N_TURBHE"], "coordinates": [[19.0818, 73.0154], [19.0762, 73.0168]], "elevation": 3.0, "capacity": 38.0, "load": 71.0},
-  {"id": "ST-24", "name": "Sector 1 - Highway North Link", "nodes": ["N_SEC1", "N_HWY_N"], "coordinates": [[19.0858, 72.9978], [19.0842, 73.0055]], "elevation": 9.5, "capacity": 80.0, "load": 26.0}
+  {"id": "ST-24", "name": "Sector 1 - Highway North Link", "nodes": ["N_SEC1", "N_HWY_N"], "coordinates": [[19.0858, 72.9978], [19.0842, 73.0055]], "elevation": 9.5, "capacity": 80.0, "load": 26.0},
+  {"id": "DEMO-01", "name": "Sanpada Station Approach", "nodes": ["N_HWY_S", "N_SANPADA"], "coordinates": [[19.0668, 73.0062], [19.0657, 73.0127]], "elevation": 3.2, "capacity": 42, "load": 76},
+  {"id": "DEMO-02", "name": "Sanpada - Turbhe Station Road", "nodes": ["N_SANPADA", "N_TURBHE_STN"], "coordinates": [[19.0657, 73.0127], [19.071, 73.0164]], "elevation": 4.3, "capacity": 50, "load": 60},
+  {"id": "DEMO-03", "name": "Turbhe Station - Naka Road", "nodes": ["N_TURBHE_STN", "N_TURBHE"], "coordinates": [[19.071, 73.0164], [19.0762, 73.0168]], "elevation": 3.1, "capacity": 41, "load": 72},
+  {"id": "DEMO-04", "name": "Sector 30A - Inorbit Road", "nodes": ["N_SEC30", "N_INORBIT"], "coordinates": [[19.0614, 73.005], [19.0655, 73.0012]], "elevation": 4.6, "capacity": 54, "load": 45},
+  {"id": "DEMO-05", "name": "Sector 30A - Sanpada Link", "nodes": ["N_SEC30", "N_SANPADA"], "coordinates": [[19.0614, 73.005], [19.0657, 73.0127]], "elevation": 5.3, "capacity": 65, "load": 37},
+  {"id": "DEMO-06", "name": "APMC West - Sector 19 Road", "nodes": ["N_APMC_W", "N_SEC19"], "coordinates": [[19.0825, 73.0092], [19.0793, 73.01]], "elevation": 2.7, "capacity": 33, "load": 77},
+  {"id": "DEMO-07", "name": "Sector 19 - Vashi Plaza Link", "nodes": ["N_SEC19", "N_VASHI_PLAZA"], "coordinates": [[19.0793, 73.01], [19.0756, 73.0046]], "elevation": 4.7, "capacity": 54, "load": 55},
+  {"id": "DEMO-08", "name": "Sector 19 - Grain Market Road", "nodes": ["N_SEC19", "N_APMC_E"], "coordinates": [[19.0793, 73.01], [19.0818, 73.0154]], "elevation": 3.3, "capacity": 39, "load": 68},
+  {"id": "DEMO-09", "name": "Sector 15 - Seashore Link", "nodes": ["N_SEC15", "N_PALM_M"], "coordinates": [[19.068, 72.9941], [19.0708, 72.9905]], "elevation": 2.8, "capacity": 36, "load": 74},
+  {"id": "DEMO-10", "name": "Sector 15 - Market Road", "nodes": ["N_SEC15", "N_SEC17"], "coordinates": [[19.068, 72.9941], [19.0705, 72.9985]], "elevation": 3.5, "capacity": 44, "load": 64},
+  {"id": "DEMO-11", "name": "Sector 7 - Sector 9 Link", "nodes": ["N_SEC7", "N_SEC9"], "coordinates": [[19.0837, 72.9934], [19.0816, 72.9992]], "elevation": 5.4, "capacity": 65, "load": 47},
+  {"id": "DEMO-12", "name": "Sector 7 - Palm Beach Approach", "nodes": ["N_SEC7", "N_PALM_N"], "coordinates": [[19.0837, 72.9934], [19.0792, 72.991]], "elevation": 4.0, "capacity": 48, "load": 58}
 ]

@@ -1,5 +1,12 @@
 // Illustrative, equal-area street basins. Each tick is five simulated minutes.
 export const END = 36;
+export const OPENING = 10; // Begin the presentation 50 minutes into the storm.
+export function defaultSites(roads) {
+  // Pre-position one unit each at APMC, Palm Beach, Turbhe and Sanpada.
+  return ["ST-01", "ST-03", "ST-22", "DEMO-01"].map((id) =>
+    roads.findIndex((r) => r.id === id),
+  );
+}
 export const DECISION = 18;
 export const FLOOD_CM = 10;
 export const pumpRates = [12000, 10000, 9000, 8500]; // litres per minute

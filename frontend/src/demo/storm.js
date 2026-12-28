@@ -2,7 +2,7 @@
 export const END = 36;
 export const DECISION = 18;
 export const FLOOD_CM = 10;
-const pumpRates = [12000, 10000, 9000, 8500]; // litres per minute
+export const pumpRates = [12000, 10000, 9000, 8500]; // litres per minute
 const basinArea = 350; // square metres of pooled water per segment
 
 function rainAt(tick) {
@@ -11,7 +11,24 @@ function rainAt(tick) {
   return Math.max(0, 90 - (tick - 20) * 8);
 }
 
-export function simulate(roads, deployAt = null) {
+export function deepestSites(depth) {
+  return depth
+    .map((_, i) => i)
+    .sort((a, b) => depth[b] - depth[a])
+    .slice(0, pumpRates.length);
+}
+
+// Manual sites are ordered by pump number, independent of the current risk ranking.
+export function simulate(roads, deployAt = null, sites = null) {
+  if (
+    sites !== null &&
+    (!sites.length ||
+      sites.length > pumpRates.length ||
+      new Set(sites).size !== sites.length ||
+      sites.some((i) => !Number.isInteger(i) || i < 0 || i >= roads.length))
+  ) {
+    throw new RangeError("Choose one to four distinct streets");
+  }
   const neighbors = roads.map((a) =>
     roads.flatMap((b, j) =>
       a !== b && a.nodes.some((node) => b.nodes.includes(node)) ? [j] : [],
@@ -58,10 +75,10 @@ export function simulate(roads, deployAt = null) {
       });
     }
     if (tick === deployAt) {
-      const ranked = roads.map((_, i) => i).sort((a, b) => depth[b] - depth[a]);
-      pumps = ranked
-        .slice(0, pumpRates.length)
-        .map((site, k) => ({ site, rate: pumpRates[k] }));
+      pumps = (sites ?? deepestSites(depth)).map((site, k) => ({
+        site,
+        rate: pumpRates[k],
+      }));
     }
     frames.push({
       tick,

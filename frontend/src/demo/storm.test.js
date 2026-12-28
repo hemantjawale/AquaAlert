@@ -41,3 +41,31 @@ test("pumps preserve history, use distinct sites and reduce flood exposure", () 
   assert.ok(response[END].flooded < baseline[END].flooded);
   assert.ok(response[END].mean < baseline[END].mean);
 });
+
+test("manual pumps follow selection order and only affect future frames", () => {
+  const plan = simulate(streets, DECISION, [8, 0]);
+  assert.deepEqual(plan[DECISION].pumps, [
+    { site: 8, rate: 12000 },
+    { site: 0, rate: 10000 },
+  ]);
+  assert.deepEqual(plan[DECISION].depth, baseline[DECISION].depth);
+  assert.ok(plan[DECISION + 1].depth[8] < baseline[DECISION + 1].depth[8]);
+  assert.notDeepEqual(
+    plan[END].depth,
+    simulate(streets, DECISION, [1, 2])[END].depth,
+  );
+  assert.deepEqual(baseline, simulate(streets));
+});
+
+test("reject invalid, duplicate and over-capacity pump sites", () => {
+  for (const sites of [
+    [],
+    [0, 0],
+    [-1],
+    [streets.length],
+    [1.5],
+    [0, 1, 2, 3, 4],
+  ]) {
+    assert.throws(() => simulate(streets, DECISION, sites), RangeError);
+  }
+});

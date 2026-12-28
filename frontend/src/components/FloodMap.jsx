@@ -24,17 +24,16 @@ function FitBounds({ streets, selectedStreetId }) {
 
   useEffect(() => {
     if (previous.current === selectedStreetId || !streets.length) return;
-    const selected = streets.find(s => s.id === selectedStreetId);
+    const selected = streets.find((s) => s.id === selectedStreetId);
     previous.current = selectedStreetId;
     if (selected) {
-      map.fitBounds(selected.coordinates, {padding:[50,50], maxZoom:16});
+      map.fitBounds(selected.coordinates, { padding: [50, 50], maxZoom: 16 });
       return;
     }
     const allPoints = streets.flatMap((s) => s.coordinates || []);
     if (allPoints.length > 0) {
       const bounds = L.latLngBounds(allPoints);
       map.fitBounds(bounds, { padding: [32, 32] });
-
     }
   }, [streets, map, selectedStreetId]);
 
@@ -56,7 +55,12 @@ export default function FloodMap({
 
   return (
     <div className="map-container">
-      <MapContainer center={VASHI_CENTER} zoom={15} zoomSnap={0.25} scrollWheelZoom={true}>
+      <MapContainer
+        center={VASHI_CENTER}
+        zoom={15}
+        zoomSnap={0.25}
+        scrollWheelZoom={true}
+      >
         <TileLayer
           attribution="&copy; OpenStreetMap contributors"
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -81,9 +85,11 @@ export default function FloodMap({
             >
               <Tooltip sticky>
                 <div style={{ fontSize: "12px", lineHeight: 1.4 }}>
-                  <strong>{st.name}</strong> ({st.severity} — {st.risk_score}/100)
+                  <strong>{st.name}</strong> ({st.severity} — {st.risk_score}
+                  /100)
                   <br />
-                  Depth: ~{st.predicted_depth_cm} cm | Drain: {st.drain_load_pct}%
+                  Depth: ~{st.predicted_depth_cm} cm | Drain:{" "}
+                  {st.drain_load_pct}%
                   <br />
                   <em>{st.reason}</em>
                 </div>
@@ -131,8 +137,8 @@ export default function FloodMap({
                   s.status === "critical"
                     ? "#ef4444"
                     : s.status === "warning"
-                    ? "#f59e0b"
-                    : "#38bdf8",
+                      ? "#f59e0b"
+                      : "#38bdf8",
                 fillOpacity: 0.95,
               }}
             >
@@ -140,9 +146,11 @@ export default function FloodMap({
                 <div style={{ color: "#0f172a", fontSize: "12px" }}>
                   <strong>{s.name}</strong> (Simulated IoT)
                   <br />
-                  Water Level: <strong>{s.water_level_cm} cm</strong> ({s.status.toUpperCase()})
+                  Water Level: <strong>{s.water_level_cm} cm</strong> (
+                  {s.status.toUpperCase()})
                   <br />
-                  Warn: {s.warning_threshold_cm} cm | Crit: {s.critical_threshold_cm} cm
+                  Warn: {s.warning_threshold_cm} cm | Crit:{" "}
+                  {s.critical_threshold_cm} cm
                 </div>
               </Popup>
             </CircleMarker>
@@ -187,14 +195,22 @@ export default function FloodMap({
                 r.verification_status === "verified"
                   ? "#22c55e"
                   : r.verification_status === "pending"
-                  ? "#eab308"
-                  : "#ef4444",
+                    ? "#eab308"
+                    : "#ef4444",
               fillOpacity: 0.95,
             }}
           >
             <Popup>
-              <div style={{ color: "#0f172a", fontSize: "12px", maxWidth: "230px" }}>
-                <strong>Citizen Report ({r.verification_status.toUpperCase()})</strong>
+              <div
+                style={{
+                  color: "#0f172a",
+                  fontSize: "12px",
+                  maxWidth: "230px",
+                }}
+              >
+                <strong>
+                  Citizen Report ({r.verification_status.toUpperCase()})
+                </strong>
                 <br />
                 Reporter: {r.reporter_name} | Depth: {r.reported_depth_cm} cm
                 <br />
@@ -213,29 +229,52 @@ export default function FloodMap({
           onClick={() => setLegendOpen((v) => !v)}
           className="flex items-center justify-between gap-4 font-bold text-slate-100 w-full text-left"
         >
-          <span className="flex gap-3">{["Low","Medium","High","Severe"].map((label,i)=>
-            <span key={label}><i className="swatch" style={{background:["#22c55e","#eab308","#f97316","#ef4444"][i]}}/> {label}</span>)}</span>
+          <span className="flex gap-3">
+            {["Low", "Medium", "High", "Severe"].map((label, i) => (
+              <span key={label}>
+                <i
+                  className="swatch"
+                  style={{
+                    background: ["#22c55e", "#eab308", "#f97316", "#ef4444"][i],
+                  }}
+                />{" "}
+                {label}
+              </span>
+            ))}
+          </span>
           {legendOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
         </button>
 
         {legendOpen && (
           <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-700/80">
             <div className="legend-row">
-              <span className="swatch" style={{ background: "#22c55e" }} /> Low (&lt;30)
-              <span className="swatch ml-2" style={{ background: "#eab308" }} /> Medium (30-54)
+              <span className="swatch" style={{ background: "#22c55e" }} /> Low
+              (&lt;30)
+              <span
+                className="swatch ml-2"
+                style={{ background: "#eab308" }}
+              />{" "}
+              Medium (30-54)
             </div>
             <div className="legend-row">
-              <span className="swatch" style={{ background: "#f97316" }} /> High (55-74)
-              <span className="swatch ml-2" style={{ background: "#ef4444" }} /> Severe (75+)
+              <span className="swatch" style={{ background: "#f97316" }} /> High
+              (55-74)
+              <span
+                className="swatch ml-2"
+                style={{ background: "#ef4444" }}
+              />{" "}
+              Severe (75+)
             </div>
             <div className="text-[11px] text-slate-300 space-y-0.5 pt-1">
               <div>
                 <span className="text-sky-400">●</span> Cyan /{" "}
                 <span className="text-amber-400">●</span> Orange /{" "}
-                <span className="text-red-400">●</span> Red dot: IoT Drain Sensor
+                <span className="text-red-400">●</span> Red dot: IoT Drain
+                Sensor
               </div>
               <div>
-                <span className="text-purple-400">●</span> Purple dot: Past Flood Hotspot
+                <span className="text-purple-400">●</span> Purple dot: Past
+                Flood Hotspot
               </div>
               <div>
                 <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white align-middle mr-1" />

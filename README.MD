@@ -35,9 +35,19 @@ cd backend
 python -m pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
-# Frontend (React + Vite + Leaflet)
+# Frontend (open a second terminal at the repository root)
 cd frontend
 npm install
 npm run dev
 ```
-Open `http://127.0.0.1:5173/`.
+Open `http://localhost:5173/`.
+
+## Vashi demo walkthrough
+
+1. Search for APMC in **Overview**. Select a street to inspect risk drivers, drainage load and estimated water depth. **Watch this street** pins its status in this browser.
+2. Open **Simulate** and enable blocked drains at 25 mm/hr. Compare street counts and average depth before and after intervention. Enable **Desilt drains + add pumps** to see the resulting map.
+3. Choose **Now** or an hourly forecast to apply its rainfall. Weather refresh preserves manual settings. A sample forecast appears when Open-Meteo is unavailable.
+4. Submit an observation in **Reports** and inspect its verification result. **Response** shows locality warnings, fleet assignments and dispatch recommendations.
+5. In **Routes**, compare the shortest and risk-weighted paths. Check for remaining high-risk segments on both paths.
+
+The dashboard refreshes every 30 seconds while visible. A severe street or two high-risk streets in one sector trigger a local simulation warning. Reports, dispatches, street drain edits and manual alerts persist in the shared database. Street watch is an in-app indicator only. This prototype uses sample street geometry and synthetic training data. It has no validated flood forecast or real emergency dispatch integration.

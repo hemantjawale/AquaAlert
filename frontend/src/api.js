@@ -16,18 +16,22 @@ export const api = {
     rainfall,
     highTide,
     syncAlerts = false,
-    { pumpFailure = false, blockedDrains = false, preventiveIntervention = false } = {}
+    {
+      pumpFailure = false,
+      blockedDrains = false,
+      preventiveIntervention = false,
+    } = {},
   ) =>
     request(
       `/network?rainfall_mm_hr=${encodeURIComponent(
-        rainfall
-      )}&high_tide=${highTide}&pump_failure=${pumpFailure}&blocked_drains=${blockedDrains}&preventive_intervention=${preventiveIntervention}&sync_alerts=${syncAlerts}`
+        rainfall,
+      )}&high_tide=${highTide}&pump_failure=${pumpFailure}&blocked_drains=${blockedDrains}&preventive_intervention=${preventiveIntervention}&sync_alerts=${syncAlerts}`,
     ),
   compareSimulation: (rainfall, highTide, pumpFailure, blockedDrains) =>
     request(
       `/simulate/compare?rainfall_mm_hr=${encodeURIComponent(
-        rainfall
-      )}&high_tide=${highTide}&pump_failure=${pumpFailure}&blocked_drains=${blockedDrains}`
+        rainfall,
+      )}&high_tide=${highTide}&pump_failure=${pumpFailure}&blocked_drains=${blockedDrains}`,
     ),
   updateStreet: (streetId, payload) =>
     request(`/streets/${encodeURIComponent(streetId)}`, {
@@ -60,19 +64,31 @@ export const api = {
     request(`/alerts/${encodeURIComponent(id)}/resolve`, { method: "POST" }),
   deleteAlert: (id) =>
     request(`/alerts/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  modifiers: s => ({
+  modifiers: (s) => ({
     pump_failure: s.pumpFailure,
     blocked_drains: s.blockedDrains,
     preventive_intervention: s.preventiveIntervention,
   }),
   getRoute: (origin, destination, s) =>
-    request("/route?" + new URLSearchParams({
-      origin, destination, rainfall_mm_hr: s.rainfall, high_tide: s.highTide, ...api.modifiers(s)
-    })),
-  getAuthorityRecommendations: s =>
-    request("/authority/recommendations?" + new URLSearchParams({
-      rainfall_mm_hr: s.rainfall, high_tide: s.highTide, ...api.modifiers(s)
-    })),
+    request(
+      "/route?" +
+        new URLSearchParams({
+          origin,
+          destination,
+          rainfall_mm_hr: s.rainfall,
+          high_tide: s.highTide,
+          ...api.modifiers(s),
+        }),
+    ),
+  getAuthorityRecommendations: (s) =>
+    request(
+      "/authority/recommendations?" +
+        new URLSearchParams({
+          rainfall_mm_hr: s.rainfall,
+          high_tide: s.highTide,
+          ...api.modifiers(s),
+        }),
+    ),
   dispatchUnit: (unitId, streetId, action = "dispatch") =>
     request("/authority/dispatch", {
       method: "POST",

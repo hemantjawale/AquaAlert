@@ -1,5 +1,12 @@
 import React, { useState } from "react";
-import { AlertTriangle, Check, Plus, ShieldAlert, Trash2, Truck } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Plus,
+  ShieldAlert,
+  Trash2,
+  Truck,
+} from "lucide-react";
 
 export default function AuthorityDashboard({
   alerts,
@@ -94,10 +101,11 @@ export default function AuthorityDashboard({
 
         {alerts.length === 0 ? (
           <div className="text-xs text-slate-300">
-            No active locality alerts. Increase rainfall or submit a report to trigger alerts.
+            No active locality alerts. Increase rainfall or submit a report to
+            trigger alerts.
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
             {alerts.map((a) => (
               <div
                 key={a.id}
@@ -117,23 +125,27 @@ export default function AuthorityDashboard({
                 </div>
                 <div className="text-slate-200 mt-1">{a.message}</div>
                 <div className="flex justify-between items-center mt-2 gap-2">
-                  <span className="text-[11px] text-slate-300">Source: {a.trigger_source}</span>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onResolveAlert(a.id)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-600 text-[11px] font-semibold hover:border-emerald-400"
-                    >
-                      <Check size={11} /> Resolve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteAlert(a.id)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/30 text-[11px] font-semibold hover:bg-red-500/25"
-                    >
-                      <Trash2 size={11} />
-                    </button>
-                  </div>
+                  <span className="text-[11px] text-slate-300">
+                    Source: {a.trigger_source}
+                  </span>
+                  {a.trigger_source !== "simulation" && (
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onResolveAlert(a.id)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-600 text-[11px] font-semibold hover:border-emerald-400"
+                      >
+                        <Check size={11} /> Resolve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteAlert(a.id)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-500/15 text-red-300 border border-red-500/30 text-[11px] font-semibold hover:bg-red-500/25"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -149,7 +161,7 @@ export default function AuthorityDashboard({
 
         {recommendations.length === 0 ? (
           <div className="text-xs text-slate-300">
-            No High/Severe streets right now. All pumps on standby.
+            No high or severe streets in this scenario.
           </div>
         ) : (
           recommendations.map((rec) => (
@@ -179,7 +191,13 @@ export default function AuthorityDashboard({
                 {rec.suggested_unit && (
                   <button
                     type="button"
-                    onClick={() => onDispatch(rec.suggested_unit.id, rec.street_id, "dispatch")}
+                    onClick={() =>
+                      onDispatch(
+                        rec.suggested_unit.id,
+                        rec.street_id,
+                        "dispatch",
+                      )
+                    }
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold shrink-0"
                   >
                     <Truck size={12} /> Dispatch

@@ -1,7 +1,12 @@
 import React, { useState } from "react";
 import { Navigation, ShieldCheck } from "lucide-react";
 
-export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRoute }) {
+export default function RoutePlanner({
+  nodes,
+  routeData,
+  onFindRoute,
+  onClearRoute,
+}) {
   const [origin, setOrigin] = useState("N_VASHI_STN");
   const [destination, setDestination] = useState("N_APMC_E");
   const [loading, setLoading] = useState(false);
@@ -39,10 +44,15 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
         </div>
 
         <div>
-          <label className="block text-xs text-slate-300 mb-1 font-medium">Origin</label>
+          <label className="block text-xs text-slate-300 mb-1 font-medium">
+            Origin
+          </label>
           <select
             value={origin}
-            onChange={(e) => setOrigin(e.target.value)}
+            onChange={(e) => {
+              onClearRoute();
+              setOrigin(e.target.value);
+            }}
             className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100"
           >
             {nodes.map((n) => (
@@ -54,10 +64,15 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
         </div>
 
         <div>
-          <label className="block text-xs text-slate-300 mb-1 font-medium">Destination</label>
+          <label className="block text-xs text-slate-300 mb-1 font-medium">
+            Destination
+          </label>
           <select
             value={destination}
-            onChange={(e) => setDestination(e.target.value)}
+            onChange={(e) => {
+              onClearRoute();
+              setDestination(e.target.value);
+            }}
             className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100"
           >
             {nodes.map((n) => (
@@ -91,13 +106,17 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
                   : "bg-orange-500/20 text-orange-300 border-orange-500/40"
               }`}
             >
-              {routeData.safe_route.is_safe ? "No high-risk segments" : "Partial Risk"}
+              {routeData.safe_route.is_safe
+                ? "No high-risk segments"
+                : "Partial Risk"}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-2 text-center">
-              <div className="text-[11px] font-bold text-rose-400">Standard Shortest</div>
+              <div className="text-[11px] font-bold text-rose-400">
+                Standard Shortest
+              </div>
               <div className="text-base font-extrabold text-white mt-0.5">
                 {(routeData.normal_route.distance_m / 1000).toFixed(2)} km
               </div>
@@ -108,7 +127,9 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
             </div>
 
             <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-2 text-center">
-              <div className="text-[11px] font-bold text-sky-400">Risk-weighted (cyan)</div>
+              <div className="text-[11px] font-bold text-sky-400">
+                Risk-weighted (cyan)
+              </div>
               <div className="text-base font-extrabold text-white mt-0.5">
                 {(routeData.safe_route.distance_m / 1000).toFixed(2)} km
               </div>
@@ -119,9 +140,21 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
             </div>
           </div>
 
+          <p>{routeData.safe_route.street_names.join(" → ")}</p>
+          {!routeData.safe_route.is_safe && (
+            <p className="text-orange-300">
+              Remaining high-risk stretches:{" "}
+              {routeData.safe_route.flooded_segments
+                .map((s) => s.name)
+                .join(", ")}
+            </p>
+          )}
+          <p>Simulated network. Check official advisories before travel.</p>
           {routeData.avoided_flooded_streets.length > 0 ? (
             <div>
-              <strong className="text-orange-300">Avoided Flooded Streets:</strong>
+              <strong className="text-orange-300">
+                Avoided Flooded Streets:
+              </strong>
               <ul className="list-disc pl-4 mt-1 text-slate-200 space-y-1">
                 {routeData.avoided_flooded_streets.map((s) => (
                   <li key={s.id}>
@@ -131,7 +164,9 @@ export default function RoutePlanner({ nodes, routeData, onFindRoute, onClearRou
               </ul>
             </div>
           ) : !routeData.normal_route.is_safe ? (
-            <p className="text-orange-300">Both routes include high-risk streets.</p>
+            <p className="text-orange-300">
+              Both routes include high-risk streets.
+            </p>
           ) : (
             <div className="text-emerald-400 font-medium">
               Standard shortest path is currently clear of High/Severe flooding.

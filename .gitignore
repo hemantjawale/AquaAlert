@@ -202,6 +202,8 @@ dist
 
 # Serverless directories
 .serverless/
+.vercel/
+backend/uploads/
 
 # FuseBox cache
 .fusebox/

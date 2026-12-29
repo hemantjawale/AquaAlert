@@ -27,6 +27,37 @@
 
 ---
 
+## Deploy with Neon, Render and Vercel
+
+Use a dedicated demo database. This prototype has unauthenticated write, dispatch and delete endpoints. Use sample data only and add access controls before sharing sensitive information. Local SQLite data and previous files in `backend/uploads` are not copied to Neon.
+
+### 1. Set up Neon
+
+Create a [Neon project](https://console.neon.tech/) near the API service (Singapore by default). Select the intended branch and database in the SQL Editor and run the [PostGIS setup](https://neon.com/docs/extensions/postgis).
+
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
+SELECT PostGIS_Version();
+```
+
+Choose **Connect**, turn off pooling for a direct connection and copy the PostgreSQL URL including SSL options. Use a role that can create tables. The backend selects psycopg2 automatically. Keep this URL in Render's secret settings only.
+
+### 2. Deploy FastAPI on Render
+
+1. In [Render](https://dashboard.render.com/), choose **New → Blueprint** and connect the GitHub repository on branch `main`.
+2. Review [render.yaml](render.yaml). It defines a free Python web service in Singapore with `backend` as the root, Uvicorn as the server and `/api/health` as the health check.
+3. Set **DATABASE_URL** to the direct Neon URL, without quotes or a variable name prefix. Apply the Blueprint. The first startup creates tables and seeds an empty street network.
+4. Open `https://YOUR-SERVICE.onrender.com/api/health`. Check for `"status":"ok"` and `"database":"postgresql+postgis"`. Open `/api/network?rainfall_mm_hr=25&high_tide=false` to verify a database-backed request.
+
+Render requires a PostgreSQL URL. Local development still uses SQLite when the URL is unset. New report photos are stored in the database with a 3 MiB limit per image and count toward your storage quota.
+
+### 3. Deploy React on Vercel
+
+1. [Import the repository](https://vercel.com/new) and select **frontend** as the Root Directory and **Vite** as the framework.
+2. Add **RENDER_API_ORIGIN** for Production and any enabled Preview deployments. Use the public Render origin, for example `https://YOUR-SERVICE.onrender.com`, without `/api`. Preview deployments using the same origin share production data.
+3. Deploy. [frontend/vercel.mjs](frontend/vercel.mjs) uses [Vercel programmatic configuration](https://vercel.com/docs/project-configuration/vercel-ts) to build with `npm ci` and `npm run build`, publish `dist` and forward `/api/*` to Render. Redeploy after changing the origin. Do not add a second `vercel.json`.
+4. Visit `/api/health` on the Vercel domain, then check the dashboard at `/` and the fullscreen simulation at `/?demo`. The simulation runs in the browser, so it can work even if API routing is broken. Open the dashboard ahead of judging to wake the free API service.
+
 ## Quickstart
 
 ```powershell

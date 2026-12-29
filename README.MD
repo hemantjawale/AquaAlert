@@ -12,9 +12,11 @@ Team JSHS · HackCrypt 2.0 · PS-04 · AquaAlert
 
 Where should four pumps go when a downpour hits Vashi? Jalrakshak AI lets you test that decision. Run the same storm on two maps, move pumps between streets and watch how the water depth changes at nearby junctions.
 
-[![Two synchronized maps of Vashi and Sanpada at 90 mm/hr. The left map shows flooding without pumps and the right shows four active pumps.](docs/storm.jpg)](https://aqua-alert-navy.vercel.app/?demo)
+[![Floodwater spreads across both maps in steady rain. Four pumps start on the right, where water recedes while flooding continues to spread on the left.](docs/flood-response.gif)](https://aqua-alert-navy.vercel.app/?demo)
 
-At **minute 50** of the opening simulation, both maps receive **90 mm/hr** of rain. With four pumps running from the start, **1 of 36** streets reaches the 10 cm flood threshold, compared with **13 of 36** without pumps. These figures describe the bundled scenario.
+**Same storm, different response.** In this recording, rain holds steady at **60 mm/hr**. When four pumps start around minute 55, both maps show 22 flooded streets. By minute 95, the count drops to **10 with pumps** and climbs to **32 without pumps**. The simulation counts a street as flooded at 10 cm of water.
+
+[Try the interactive demo](https://aqua-alert-navy.vercel.app/?demo) · [View a still image of the default 90 mm/hr scenario](docs/storm.jpg)
 
 > [!IMPORTANT]
 > This is a hackathon prototype with sample streets, simulated sensors and synthetic training data. Use official alerts and emergency guidance for real floods. The app cannot dispatch real crews.

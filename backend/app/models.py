@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, Integer, JSON, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, USING_POSTGRES
@@ -109,6 +109,16 @@ class CitizenReport(Base):
         geom: Mapped[Any] = mapped_column(
             Geometry(geometry_type="POINT", srid=4326), nullable=True
         )
+
+
+class ReportPhoto(Base):
+    """Keep evidence out of the report rows loaded for every risk calculation."""
+
+    __tablename__ = "report_photos"
+    report_id: Mapped[str] = mapped_column(
+        ForeignKey("citizen_reports.id", ondelete="CASCADE"), primary_key=True
+    )
+    content: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class LocalityAlert(Base):

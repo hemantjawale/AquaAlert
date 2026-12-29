@@ -5,6 +5,25 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.db import SessionLocal
+from app.models import ReportPhoto
+
+
+def test_report_photo_persists_and_is_deleted_with_report():
+    data = {"street_id": "ST-03", "reported_depth_cm": 12, "description": "Test"}
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/reports", data=data, files={"photo": ("photo.jpg", b"evidence", "image/jpeg")}
+        )
+        assert response.status_code == 200
+        report_id = response.json()["report"]["id"]
+        with SessionLocal() as db:
+            assert db.get(ReportPhoto, report_id).content == b"evidence"
+        assert client.delete(f"/api/reports/{report_id}").status_code == 200
+        with SessionLocal() as db:
+            assert db.get(ReportPhoto, report_id) is None
+        oversized = ("large.jpg", bytes(3 * 1024 * 1024 + 1), "image/jpeg")
+        assert client.post("/api/reports", data=data, files={"photo": oversized}).status_code == 413
 
 
 def test_storm_escalation_changes_street_severity():

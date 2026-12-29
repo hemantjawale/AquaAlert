@@ -112,13 +112,19 @@ export default function CitizenReportPanel({
 
         <div>
           <label className="block text-xs text-slate-600 mb-1 font-medium">
-            Photo Evidence (optional)
+            Photo Evidence (optional, up to 3 MiB)
           </label>
           <input
             type="file"
             accept="image/*"
             className="text-xs text-slate-600"
-            onChange={(e) => setPhoto(e.target.files?.[0] || null)}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              const tooLarge = file && file.size > 3 * 1024 * 1024;
+              e.target.setCustomValidity(tooLarge ? "Choose a photo up to 3 MiB." : "");
+              setPhoto(tooLarge ? null : file || null);
+              if (tooLarge) e.target.reportValidity();
+            }}
           />
         </div>
 

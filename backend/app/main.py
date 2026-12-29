@@ -19,6 +19,7 @@ from app.models import (
     DispatchUnit,
     HistoricalFloodSpot,
     LocalityAlert,
+    ReportPhoto,
     StreetSegment,
     WaterSensor,
 )
@@ -30,8 +31,7 @@ from app.services.routing import compute_routes
 from app.services.verification import verify_citizen_report
 from app.services.weather import fetch_open_meteo_forecast
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+MAX_PHOTO_BYTES = 3 * 1024 * 1024
 
 
 @asynccontextmanager
@@ -296,11 +296,13 @@ async def submit_report(
     rep_lon = float(lon if lon is not None else mid[1])
 
     photo_name: str | None = None
+    content = None
     if photo and photo.filename:
+        content = await photo.read(MAX_PHOTO_BYTES + 1)
+        if len(content) > MAX_PHOTO_BYTES:
+            raise HTTPException(status_code=413, detail="Photo must be 3 MiB or smaller")
         safe_ext = Path(photo.filename).suffix[:10] or ".jpg"
         photo_name = f"rep_{uuid.uuid4().hex[:8]}{safe_ext}"
-        content = await photo.read()
-        (UPLOAD_DIR / photo_name).write_bytes(content)
 
     scored = _score_current(
         db, rainfall_mm_hr, high_tide, pump_failure, blocked_drains, preventive_intervention
@@ -336,6 +338,9 @@ async def submit_report(
 
     report = CitizenReport(**rep_kwargs)
     db.add(report)
+    if content is not None:
+        db.flush()
+        db.add(ReportPhoto(report_id=report.id, content=content))
     db.commit()
     db.refresh(report)
 
@@ -590,6 +595,8 @@ def delete_report(report_id: str, db: Session = Depends(get_db)) -> dict[str, An
     report = db.query(CitizenReport).filter(CitizenReport.id == report_id).first()
     if not report:
         raise HTTPException(status_code=404, detail="Report not found")
+    # SQLite does not enforce foreign key cascades by default.
+    db.query(ReportPhoto).filter_by(report_id=report_id).delete()
     db.delete(report)
     db.commit()
     return {"deleted": report_id}

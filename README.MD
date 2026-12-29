@@ -1,31 +1,102 @@
-# JALRAKSHAK AI — Street-Level Flood Intelligence & Digital Twin (PS-04)
+<div align="center">
 
-**Team:** JSHS (HackCrypt 2.0) • **Pilot Ward:** Vashi, Navi Mumbai (`19.0771° N, 72.9986° E`)
+# Jalrakshak AI
 
-**Jalrakshak AI** is a shared operating picture for citizens, municipal teams, and emergency responders:
-- **01 PREDICT:** Combines Open-Meteo rainfall forecasts, SRTM-inspired elevation, simulated IoT drain levels, and verified citizen reports to score street-level flood risk **with uncertainty (`±`) & confidence (`%`)**.
-- **02 SIMULATE (Drainage Digital Twin):** Models drain overflow and lets operators test **pump failures**, **silt-blocked drains**, and **before-vs-after preventive interventions** before deployment.
-- **03 RESPOND:** Ranks vulnerable corridors, dispatches dewatering pumps & rescue squads, fires corroborated locality alerts, and computes **flood-safe emergency/commuter routes**.
+**Street-level flood prediction and response for Navi Mumbai**
 
----
+Team JSHS · HackCrypt 2.0 · PS-04 · AquaAlert
 
-## Technical Flow (Signals → Action)
+[**Open the live dashboard ↗**](https://aqua-alert-navy.vercel.app/) &nbsp; · &nbsp; [**Run the flood simulation ↗**](https://aqua-alert-navy.vercel.app/?demo)
 
-1. **Data Sources:** Open-Meteo API, simulated IoT drain gauges, SRTM terrain, simulated storm drainage capacities, and crowdsourced citizen reports.
-2. **Data Pipeline:** FastAPI ingestion, validation, geotagging, and PostGIS/SQLite persistence with full CRUD APIs.
-3. **Risk Forecast:** 60/40 ensemble of transparent drainage/elevation rules + tree-ensemble ML producing risk score, severity (`Low` / `Medium` / `High` / `Severe`), and confidence interval.
-4. **Drainage Twin:** Interactive scenario testing (`pump_failure`, `blocked_drains`, `preventive_intervention`, `/api/simulate/compare`).
-5. **Decision Engine:** Risk-weighted Dijkstra routing and pump/rescue dispatch optimization.
-6. **Action Layer:** Municipal GIS command-center dashboard with verified alerts and feedback loop.
+</div>
 
----
+Where should four pumps go when a downpour hits Vashi? Jalrakshak AI lets you test that decision. Run the same storm on two maps, move pumps between streets and watch how the water depth changes at nearby junctions.
 
-## Data Transparency
+[![Two synchronized maps of Vashi and Sanpada at 90 mm/hr. The left map shows flooding without pumps and the right shows four active pumps.](docs/storm.jpg)](https://aqua-alert-navy.vercel.app/?demo)
 
-- **Simulated Drainage & IoT Sensors:** Ward-level storm drain capacities and ultrasonic sensor telemetry are simulated and explicitly labeled in the UI and API.
-- **Synthetic ML Scenarios:** The tree-ensemble model is trained on synthetic rule-derived scenarios; synthetic validation accuracy is deliberately not quoted as real-world gauge accuracy.
+At **minute 50** of the opening simulation, both maps receive **90 mm/hr** of rain. With four pumps running from the start, **1 of 36** streets reaches the 10 cm flood threshold, compared with **13 of 36** without pumps. These figures describe the bundled scenario.
 
----
+> [!IMPORTANT]
+> This is a hackathon prototype with sample streets, simulated sensors and synthetic training data. Use official alerts and emergency guidance for real floods. The app cannot dispatch real crews.
+
+## Try it in one minute
+
+1. Open the [flood simulation](https://aqua-alert-navy.vercel.app/?demo) and select **Fullscreen**. The left map is the baseline. Your actions affect the right map.
+2. Choose **Live pumps → Remove all pumps**, then press **120** to start a downpour. Watch water collect and spread through connected streets.
+3. Click a flooded street on the **right map** to deploy a pump. Click its numbered marker to free it, then choose another street. Rain and playback continue throughout.
+4. Switch to **45 mm/hr**. Compare the selected street’s depth on both maps. At heavier rainfall, a pump can slow the rise even when it cannot drain the street completely.
+5. Select **Stop rain** to watch the remaining water recede. **Auto** resumes the scripted rainfall and **Reset** restores the opening comparison.
+
+White streaks show overflow between streets. Green currents mark pump intakes. Use **Show details** outside fullscreen to inspect the depth chart and individual pump assignments.
+
+## Explore the dashboard
+
+[![Jalrakshak AI dashboard with a Vashi street risk map, ranked locations, rainfall, peak water depth and sensor warnings](docs/dashboard.jpg)](https://aqua-alert-navy.vercel.app/)
+
+| View | What to try |
+| --- | --- |
+| **Overview** | Search for APMC, select a street and inspect its risk drivers, drain load and estimated depth. |
+| **Simulate** | Block drains, change rainfall or simulate a pump failure. Compare the result with preventive desilting and pumping. |
+| **Reports** | Review how location, reported depth and nearby sensor readings affect verification. |
+| **Response** | Inspect locality alerts, available units and recommended pump or rescue assignments. |
+| **Routes** | Compare the shortest route with a risk-weighted alternative and check remaining high-risk segments. |
+
+The dashboard refreshes every 30 seconds while visible. Its first load may take longer while the API wakes up. The [interactive storm](https://aqua-alert-navy.vercel.app/?demo) runs in the browser independently of the API. Both views need internet access for map tiles.
+
+## How the models work
+
+**Dashboard · 24 Vashi streets.** [The risk model](backend/app/services/predictor.py) combines a rules-based score (60%) with a random forest trained on synthetic scenarios (40%). Inputs include rainfall, elevation, drainage capacity, historical flooding and tide conditions. Open-Meteo supplies forecasts, with sample data available if the forecast service is unavailable. Confidence estimates have not been calibrated against local gauge observations.
+
+**Storm simulation · 36 street segments.** [The storm model](frontend/src/demo/storm.js) extends the dashboard network with 12 illustrative links around Sanpada, Turbhe and nearby sectors. It advances in five-minute steps, exchanges overflow at shared junctions and applies pump withdrawals to each intake and its neighbors. Moving a pump preserves the water it already removed.
+
+<details>
+<summary><strong>Simulation assumptions and controls</strong></summary>
+
+- The default storm lasts three simulated hours. At 1× speed, each five-minute step takes 1.2 seconds. Manual rainfall ranges from 0 to 150 mm/hr.
+- Each street uses a 350 m² pooling area. The animation distributes pooled water along 25 sections per street. Water widths are exaggerated for readability.
+- **Watch drainage** keeps the current rainfall and extends playback if needed. Pumped volume covers the last completed five-minute interval.
+- Rewind to revisit a decision. Changing an earlier pump assignment replaces later pump changes. The demo does not write reports, alerts or dispatches to the shared database.
+
+</details>
+
+## Run locally
+
+Clone [AquaAlert](https://github.com/hemantjawale/AquaAlert) and open two terminals at the repository root. Use Python 3.12 and a current Node.js LTS release with npm.
+
+**Terminal 1 · FastAPI**
+
+```sh
+cd backend
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+**Terminal 2 · React and Vite**
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the [local dashboard](http://localhost:5173/), [local simulation](http://localhost:5173/?demo) or [API documentation](http://localhost:8000/docs). The simulation only needs Terminal 2. The API seeds a local SQLite database when `DATABASE_URL` is unset.
+
+<details>
+<summary><strong>Run tests and build the frontend</strong></summary>
+
+Run these commands from the repository root. Use a disposable local database for API tests because they create and modify records.
+
+```sh
+cd backend
+python -m pytest -q
+cd ../frontend
+node --test src/demo/storm.test.js src/demo/water.test.js src/demo/rain.test.js
+npm run build
+```
+
+After editing the seed network, run `python export_demo.py` from `backend` to refresh the bundled street graph.
+
+</details>
 
 ## Deploy with Neon, Render and Vercel
 
@@ -58,52 +129,6 @@ Render requires a PostgreSQL URL. Local development still uses SQLite when the U
 3. Deploy. [frontend/vercel.json](frontend/vercel.json) configures the static Vite build. Vite includes the public Render URL in the bundle so the browser calls Render directly. Redeploy after changing the origin. Keep database credentials on Render only.
 4. Check `/api/health` on the **Render** domain. On the **Vercel** domain, open `/` and verify the dashboard loads streets, then check `/?demo`. The simulation runs in the browser, so it can work even if API routing is broken. Open the dashboard ahead of judging to wake the free API service.
 
-## Quickstart
+---
 
-```powershell
-# Backend (FastAPI)
-cd backend
-python -m pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-
-# Frontend (open a second terminal at the repository root)
-cd frontend
-npm install
-npm run dev
-```
-Open `http://localhost:5173/`.
-
-## Hackathon presentation
-
-Open [Hackathon demo](http://localhost:5173/?demo) or use the dashboard button. The opening comparison shows minute 50 of a three-hour simulated storm, with 90 mm/hr of rain. Four pumps have run since minute zero on the right map. The left map has no pumps.
-
-1. Point out the flooded street counts. At the opening, 13 of 36 streets have reached 10 cm on the left, compared with 1 on the right. Click a street to compare its water depths.
-2. Press **Play storm** to continue. Both maps share rainfall, time, zoom and position. Choose **Expand maps** to hide the sidebar for a larger comparison. The arrows show how much average depth changed in the last five simulated minutes. Drag the timeline back to minute zero to see the dry start. **Reset** restores the opening comparison and default pump sites.
-3. Press **Change pump sites**. Use **Clear all**, then select up to four streets on the maps or search for a location such as Sanpada. The first selected street receives the highest-capacity pump. Tap a site again to remove it. **Auto-pick** selects the deepest streets in the current no-pump frame.
-4. Leave **Start pumps** set to **From the start** for an immediate comparison. Try 90 minutes to illustrate delayed intervention. The maps match up to the deployment time and diverge as water is removed in subsequent five-minute steps. Press **Apply plan** and resume playback, or **Cancel** to restore the prior plan.
-
-### Live rainfall walkthrough
-
-1. Press **120** to start a 120 mm/hr downpour, or move the slider anywhere from 0 to 150 mm/hr. Playback starts automatically. Both maps receive the same rainfall. Streaks follow gusts and impacts form small ripples over standing water.
-2. Let the rain build for about five seconds at 1×. Press **Stop rain** and leave playback running. Rain stops immediately while existing water keeps moving through junctions and draining. Compare the flooded street counts and mean depths.
-3. Press **Auto** to resume the scripted storm at the current time. Changing rainfall after rewinding replaces later rainfall choices. **Reset** clears those choices and restores the opening comparison.
-
-Playback compresses three simulated hours into 36 five-minute steps. Each step lasts 1.2 seconds at 1×. The slider changes the simulated rainfall rate, independently of the playback speed. At minute 180, replay or rewind before adjusting rain again. Apply or cancel any pump edits first.
-
-**Watch pumps drain the streets** keeps the current rainfall settings on both maps. Switch between **15**, **45** and **120** mm/hr while the pumps run. Watch the change in average depth and litres removed. Heavy rain can still raise water levels even as pumps slow the rise. **Stop rain** is a separate control. Your selected pumps start immediately if they were scheduled for later. The left map drains naturally. The right map also removes water through pumps and shows the change in average depth. The timeline extends when needed to allow at least 90 minutes of drainage. White currents show junction overflow. Green currents and contracting rings indicate pump intake. The readouts show the largest street transfer on the left and litres removed on the right during the last completed five-minute interval.
-
-Each street has 25 simulated sections. Water collects in illustrative low spots, enters at shared junctions and recedes toward pump intakes. The sections preserve the street model’s total water volume at each step. Animated widths are exaggerated for visibility and do not represent surveyed flood boundaries.
-
-The demo bundles the original 24 Vashi segments plus 12 illustrative links around Sanpada, Turbhe and nearby sectors. Map tiles need internet access. The street network and calculations work without the weather API or database. The demo does not write reports, alerts or dispatches. The model uses equal 350 m² pooling areas, elevation-based catchment factors and simplified overflow at shared junctions. Each pump drains its own site and adjacent segments. The results are uncalibrated and unsuitable for operational planning.
-
-Run `node --test src/demo/storm.test.js src/demo/water.test.js src/demo/rain.test.js` from `frontend` to verify the simulation. Run `python export_demo.py` from `backend` to refresh the bundled street graph after seed changes.
-
-## Vashi demo walkthrough
-
-1. Search for APMC in **Overview**. Select a street to inspect risk drivers, drainage load and estimated water depth. **Watch this street** pins its status in this browser.
-2. Open **Simulate** and enable blocked drains at 25 mm/hr. Compare street counts and average depth before and after intervention. Enable **Desilt drains + add pumps** to see the resulting map.
-3. Choose **Now** or an hourly forecast to apply its rainfall. Weather refresh preserves manual settings. A sample forecast appears when Open-Meteo is unavailable.
-4. Submit an observation in **Reports** and inspect its verification result. **Response** shows locality warnings, fleet assignments and dispatch recommendations.
-5. In **Routes**, compare the shortest and risk-weighted paths. Check for remaining high-risk segments on both paths.
-
-The dashboard refreshes every 30 seconds while visible. A severe street or two high-risk streets in one sector trigger a local simulation warning. Reports, dispatches, street drain edits and manual alerts persist in the shared database. Street watch is an in-app indicator only. This prototype uses sample street geometry and synthetic training data. It has no validated flood forecast or real emergency dispatch integration.
+Built by **Team JSHS** for **HackCrypt 2.0** · [Live dashboard](https://aqua-alert-navy.vercel.app/) · [Flood simulation](https://aqua-alert-navy.vercel.app/?demo) · Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)

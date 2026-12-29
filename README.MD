@@ -55,8 +55,8 @@ Render requires a PostgreSQL URL. Local development still uses SQLite when the U
 
 1. [Import the repository](https://vercel.com/new) and select **frontend** as the Root Directory and **Vite** as the framework.
 2. Add **RENDER_API_ORIGIN** for Production and any enabled Preview deployments. Use the public Render origin, for example `https://YOUR-SERVICE.onrender.com`, without `/api`. Preview deployments using the same origin share production data.
-3. Deploy. [frontend/vercel.mjs](frontend/vercel.mjs) uses [Vercel programmatic configuration](https://vercel.com/docs/project-configuration/vercel-ts) to build with `npm ci` and `npm run build`, publish `dist` and forward `/api/*` to Render. Redeploy after changing the origin. Do not add a second `vercel.json`.
-4. Visit `/api/health` on the Vercel domain, then check the dashboard at `/` and the fullscreen simulation at `/?demo`. The simulation runs in the browser, so it can work even if API routing is broken. Open the dashboard ahead of judging to wake the free API service.
+3. Deploy. [frontend/vercel.json](frontend/vercel.json) configures the static Vite build. Vite includes the public Render URL in the bundle so the browser calls Render directly. Redeploy after changing the origin. Keep database credentials on Render only.
+4. Check `/api/health` on the **Render** domain. On the **Vercel** domain, open `/` and verify the dashboard loads streets, then check `/?demo`. The simulation runs in the browser, so it can work even if API routing is broken. Open the dashboard ahead of judging to wake the free API service.
 
 ## Quickstart
 
